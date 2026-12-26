@@ -230,6 +230,7 @@ async function showFeed() {
   }
 
   const posts = await must(query);
+  if (!box.isConnected) return;
   renderFeed(posts);
   try {
     sessionStorage.setItem(cacheKey(), JSON.stringify({ me, posts }));
@@ -274,7 +275,9 @@ function clearCache() {
 
 function postCard(post, canDelete) {
   const card = el("fieldset");
-  card.append(el("legend", "@" + post.profiles.username), el("p", post.body));
+  const title = el("legend");
+  title.append(userLink(post.profiles.username));
+  card.append(title, el("p", post.body));
 
   for (const photo of post.post_media) {
     const src = `https://drive.google.com/thumbnail?id=${photo.drive_id}&sz=w1000`;
@@ -338,11 +341,13 @@ async function search() {
   const cards = users.map((user) => {
     const card = el("fieldset");
     const following = follows.some((f) => f.following === user.id);
-    card.append(el("legend", "@" + user.username), el("p", user.bio));
+    const title = el("legend");
+    title.append(userLink(user.username));
+    card.append(title, el("p", user.bio));
     card.append(button(following ? "Unfollow" : "Follow", async () => {
       await must(following
         ? db.from("follows").delete().match({ follower: me.id, following: user.id })
-        : db.from("follows").insert({ following: user.id }));
+        : follow(user.id));
       await search();
       await showCounts();
     }));
@@ -354,6 +359,7 @@ async function search() {
     return card;
   });
 
+  if (!$("#results")) return;
   $("#results").replaceChildren(...cards);
   $("#explore .empty").hidden = cards.length > 0;
 }
@@ -367,7 +373,8 @@ async function showCounts() {
   const followers = await count("follows", "following");
   const following = await count("follows", "follower");
   const posts = await count("posts", "user_id");
-  $("#profile h3 + p").textContent = `${followers} followers | ${following} following | ${posts} posts`;
+  const line = $("#profile h3 + p");
+  if (line) line.textContent = `${followers} followers | ${following} following | ${posts} posts`;
 }
 
 async function saveProfile() {
@@ -400,7 +407,7 @@ async function exportData() {
 }
 
 /* ---------- 7. Start ---------- */
-async function start() {
+async function initPage() {
   $("#home select")?.after(el("div", "", { id: "feed" }));
   $("#explore .empty")?.before(el("div", "", { id: "results" }));
 
@@ -426,9 +433,11 @@ async function start() {
 
   showCached(); // before any network request
 
-  await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js");
-  loadScript("https://accounts.google.com/gsi/client").catch(() => {}); // loads in background
-  db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  if (!db) {
+    await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js");
+    loadScript("https://accounts.google.com/gsi/client").catch(() => {}); // loads in background
+    db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
 
   onButton("account", "Log in", logIn);
   onButton("account", "Create account", signUp);
@@ -469,6 +478,331 @@ async function start() {
   if (data.session && onAuthPage) return location.replace("index.html");
 
   await loadUser();
+  await social();
+
+  if ($("#explore")) {
+    let timer;
+    $("#explore input").oninput = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => run(search), 300);
+    };
+    const name = new URLSearchParams(location.search).get("u");
+    if (name) await showUser(name);
+  }
 }
 
-run(start);
+/* ---------- 8. Change screens without reloading ---------- */
+const pageCache = new Map();
+let currentPath = location.pathname + location.search;
+let latest = 0;
+
+async function go(url, push = true) {
+  const target = new URL(url, location.href);
+  const ticket = ++latest;
+
+  if (!pageCache.has(target.pathname)) {
+    const response = await fetch(target.pathname);
+    if (!response.ok) return location.assign(target.href);
+    pageCache.set(target.pathname, await response.text());
+  }
+  if (ticket !== latest) return; // a newer tap won
+
+  const doc = new DOMParser().parseFromString(pageCache.get(target.pathname), "text/html");
+  if (push) history.pushState({}, "", target.href);
+  currentPath = target.pathname + target.search;
+  document.title = doc.title;
+  document.body.className = doc.body.className;
+  document.body.replaceChildren(...doc.querySelectorAll("body > header, body > main, body > nav"));
+  window.scrollTo(0, 0);
+  await initPage();
+}
+
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("a[href]");
+  if (!link) return;
+  const url = new URL(link.href);
+  // login, signup and legal pages load normally
+  if (url.origin !== location.origin || !url.pathname.endsWith(".html")) return;
+  if (/(login|signup|legal)\.html$/.test(url.pathname)) return;
+  if (document.body.matches(".auth, .legal")) return;
+  event.preventDefault();
+  run(() => go(url.href));
+});
+
+window.addEventListener("popstate", () => {
+  if (currentPath !== location.pathname + location.search) run(() => go(location.href, false));
+});
+
+/* ---------- 9. Another user's profile ---------- */
+const userLink = (name) => el("a", "@" + name, { href: "explore.html?u=" + encodeURIComponent(name) });
+
+async function showUser(name) {
+  const box = $("#results");
+  const user = await must(db.from("profiles").select().eq("username", name).maybeSingle());
+  $("#explore .empty").hidden = true;
+  if (!user) return box.replaceChildren(el("p", "User not found."));
+
+  const [followers, following, followRows, posts] = await Promise.all([
+    must(db.from("follows").select("follower").eq("following", user.id)),
+    must(db.from("follows").select("following").eq("follower", user.id)),
+    must(db.from("follows").select("following").match({ follower: me.id, following: user.id })),
+    must(db.from("posts")
+      .select("*, profiles!posts_user_id_fkey(username), post_media(drive_id), likes(user_id), comments(body, profiles(username))")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(50)),
+  ]);
+
+  const card = el("fieldset");
+  card.append(el("h2", "@" + user.username), el("p", user.bio));
+  card.append(el("p", `${posts.length} posts | ${followers.length} followers | ${following.length} following`));
+
+  if (user.id !== me.id) {
+    const isFollowing = followRows.length > 0;
+    card.append(button(isFollowing ? "Unfollow" : "Follow", async () => {
+      await must(isFollowing
+        ? db.from("follows").delete().match({ follower: me.id, following: user.id })
+        : follow(user.id));
+      clearCache();
+      await showUser(name);
+    }));
+  }
+
+  if (user.avatar) card.prepend(avatar(user.avatar));
+  if (user.id !== me.id) {
+    card.append(el("a", "Message", { className: "cta", href: "messages.html?to=" + user.username }));
+  }
+
+  // Followers and following lists
+  const list = el("div");
+  const showList = async (ids) => {
+    const people = await must(db.from("profiles").select("username").in("id", ids));
+    list.replaceChildren(...people.map((p) => {
+      const row = el("p");
+      row.append(userLink(p.username));
+      return row;
+    }));
+  };
+  card.append(
+    button("Followers", () => showList(followers.map((f) => f.follower))),
+    button("Following", () => showList(following.map((f) => f.following))),
+    list
+  );
+
+  if (!box.isConnected) return;
+  box.replaceChildren(card, ...posts.map((post) => postCard(post, false)));
+}
+
+/* ---------- 10. Follow requests, notifications, photo, password ---------- */
+async function follow(userId) {
+  const target = await must(db.from("profiles").select("is_private").eq("id", userId).single());
+  if (!target.is_private) return must(db.from("follows").insert({ following: userId }));
+  await must(db.from("follow_requests").upsert(
+    { requester: me.id, target: userId }, { ignoreDuplicates: true }));
+  alert("Follow request sent.");
+}
+
+function avatar(data) {
+  const image = el("img", "", { src: data, alt: "Profile photo" });
+  image.style.cssText = "width:72px;height:72px;border-radius:50%;object-fit:cover";
+  return image;
+}
+
+// Makes the photo small (128px) before saving it
+async function saveAvatar(file) {
+  const picture = await createImageBitmap(file);
+  const canvas = el("canvas", "", { width: 128, height: 128 });
+  const side = Math.min(picture.width, picture.height);
+  canvas.getContext("2d").drawImage(picture,
+    (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, 128, 128);
+  me.avatar = canvas.toDataURL("image/jpeg", 0.8);
+  await must(db.from("profiles").update({ avatar: me.avatar }).eq("id", me.id));
+  alert("Photo saved.");
+}
+
+async function showActivity() {
+  const heading = $$("#profile h3").find((h) => h.textContent.trim() === "Notifications");
+  if (!heading) return;
+  const box = heading.nextElementSibling;
+  const requests = await must(db.from("follow_requests").select("requester").eq("target", me.id));
+  const notes = await must(db.from("notifications")
+    .select("kind, actor").eq("user_id", me.id).order("id", { ascending: false }).limit(20));
+  const ids = [...requests.map((r) => r.requester), ...notes.map((n) => n.actor)];
+  const people = await must(db.from("profiles").select("id, username").in("id", ids));
+  const name = (id) => people.find((p) => p.id === id)?.username || "someone";
+  const words = { likes: "liked your post", comments: "commented on your post",
+    follows: "started following you", follow_requests: "asked to follow you" };
+
+  const rows = requests.map((r) => {
+    const row = el("p");
+    row.append(userLink(name(r.requester)), " wants to follow you ",
+      button("Accept", async () => {
+        await must(db.rpc("accept_request", { r: r.requester }));
+        await showActivity();
+      }),
+      button("Reject", async () => {
+        await must(db.from("follow_requests").delete().match({ requester: r.requester, target: me.id }));
+        await showActivity();
+      }));
+    return row;
+  });
+  for (const n of notes) {
+    const row = el("p");
+    row.append(userLink(name(n.actor)), " " + words[n.kind]);
+    rows.push(row);
+  }
+  box.replaceWith(el("div"));
+  heading.nextElementSibling.replaceChildren(...(rows.length ? rows : [el("p", "No notifications yet.")]));
+}
+
+/* ---------- 11. Encrypted messages ---------- */
+// Private key stays in this browser (IndexedDB) and cannot be exported.
+function keyStore(mode, action) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("nivora", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("keys");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const request = action(open.result.transaction("keys", mode).objectStore("keys"));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    };
+  });
+}
+
+async function myKey() {
+  let pair = await keyStore("readonly", (s) => s.get(me.id));
+  if (!pair) {
+    pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveKey"]);
+    await keyStore("readwrite", (s) => s.put(pair, me.id));
+  }
+  const publicKey = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  if (me.public_key?.x !== publicKey.x) {
+    await must(db.from("profiles").update({ public_key: publicKey }).eq("id", me.id));
+    me.public_key = publicKey;
+  }
+  return pair.privateKey;
+}
+
+const toText = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer)));
+const toBytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+async function showChat() {
+  const section = $("#messages");
+  if (!section) return;
+  const mine = await myKey();
+  const name = new URLSearchParams(location.search).get("to");
+  const box = el("div");
+  section.querySelector(".empty")?.remove();
+  section.append(box);
+
+  if (!name) {
+    const rows = await must(db.from("follows").select("following").eq("follower", me.id));
+    const people = await must(db.from("profiles").select("username").in("id", rows.map((r) => r.following)));
+    box.replaceChildren(...people.map((p) => {
+      const row = el("p");
+      row.append(el("a", "Chat with @" + p.username, { href: "messages.html?to=" + p.username }));
+      return row;
+    }));
+    if (!people.length) box.append(el("p", "Follow someone, or open a profile and tap Message."));
+    return;
+  }
+
+  const other = await must(db.from("profiles").select().eq("username", name).maybeSingle());
+  if (!other?.public_key) return box.append(el("p", "This user must open Messages once before you can chat."));
+
+  const theirs = await crypto.subtle.importKey("jwk", other.public_key,
+    { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const key = await crypto.subtle.deriveKey({ name: "ECDH", public: theirs }, mine,
+    { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+
+  const list = el("div");
+  const input = el("input", "", { type: "text", placeholder: "Message", maxLength: 1000 });
+  const timer = el("select");
+  timer.append(new Option("Do not disappear", 0), new Option("1 hour", 1), new Option("1 day", 24));
+  let shown = "";
+
+  async function refresh() {
+    const rows = await must(db.from("messages").select()
+      .or(`and(sender.eq.${me.id},receiver.eq.${other.id}),and(sender.eq.${other.id},receiver.eq.${me.id})`)
+      .order("id", { ascending: false }).limit(50));
+    const ids = rows.map((m) => m.id).join();
+    if (ids === shown) return;
+    shown = ids;
+    const lines = await Promise.all(rows.reverse().map(async (m) => {
+      let text = "(cannot decrypt on this device)";
+      try {
+        const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: toBytes(m.iv) }, key, toBytes(m.body));
+        text = new TextDecoder().decode(plain);
+      } catch {}
+      return el("p", (m.sender === me.id ? "You: " : "@" + other.username + ": ") + text);
+    }));
+    list.replaceChildren(...lines);
+  }
+
+  box.append(el("h3", "@" + other.username), list, input, timer, button("Send", async () => {
+    const text = input.value.trim();
+    if (!text) return;
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const secret = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(text));
+    const hours = Number(timer.value);
+    await must(db.from("messages").insert({
+      receiver: other.id, iv: toText(iv), body: toText(secret),
+      expires_at: hours ? new Date(Date.now() + hours * 3600000).toISOString() : null,
+    }));
+    input.value = "";
+    await refresh();
+  }));
+
+  await refresh();
+  const poll = setInterval(() => {
+    if (!box.isConnected) return clearInterval(poll);
+    refresh().catch(() => {});
+  }, 4000);
+}
+
+/* ---------- 12. Connect the new features to the screens ---------- */
+async function social() {
+  if ($("#account")) {
+    $("#account").append(button("Forgot password?", async () => {
+      const email = $('#account input[type="email"]').value.trim();
+      if (!email) throw new Error("Type your email first.");
+      await must(db.auth.resetPasswordForEmail(email,
+        { redirectTo: new URL("settings.html", location.href).href }));
+      alert("Check your email for the reset link.");
+    }));
+  }
+  if (!me) return;
+
+  if ($("#profile")) {
+    const photo = $('#profile input[type="file"]');
+    photo.disabled = false;
+    photo.onchange = () => run(() => saveAvatar(photo.files[0]));
+    if (me.avatar) $("#profile h3").before(avatar(me.avatar));
+    await showActivity();
+  }
+
+  if ($("#privacy")) {
+    const visibility = $("#privacy select");
+    visibility.selectedIndex = me.is_private ? 1 : 0;
+    const save = $$("#privacy button").find((b) => b.textContent.trim() === "Save settings");
+    save.disabled = false;
+    save.onclick = () => run(async () => {
+      me.is_private = visibility.selectedIndex === 1;
+      await must(db.from("profiles").update({ is_private: me.is_private }).eq("id", me.id));
+      clearCache();
+      alert("Saved.");
+    }, save);
+    const password = el("input", "", { type: "password", placeholder: "New password (8+ characters)" });
+    $("#privacy").append(password, button("Change password", async () => {
+      if (password.value.length < 8) throw new Error("Password needs 8+ characters.");
+      await must(db.auth.updateUser({ password: password.value }));
+      password.value = "";
+      alert("Password changed.");
+    }));
+  }
+
+  await showChat();
+}
+
+run(initPage);
