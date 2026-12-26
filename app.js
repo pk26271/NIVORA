@@ -102,8 +102,7 @@ async function loadUser() {
   $('#profile input[type="text"]').value = me.username;
   $("#profile textarea").value = me.bio || "";
   }
-  await showFeed();
-  await showCounts();
+  await Promise.all([showFeed(), showCounts()]);
 }
 
 async function logOut() {
@@ -209,61 +208,86 @@ async function publish() {
   location.href = "index.html";
 }
 
+// Home shows the feed (#feed). Profile shows only your posts (#myfeed).
 async function showFeed() {
-  if (!me || !$("#feed")) return;
+  const mine = $("#myfeed");
+  const box = mine || $("#feed");
+  if (!me || !box) return;
+
   let query = db
     .from("posts")
     .select("*, profiles!posts_user_id_fkey(username), post_media(drive_id), likes(user_id), comments(body, profiles(username))")
     .order("created_at", { ascending: false })
     .limit(50);
 
-  if ($("#home select").value === "Following") {
+  if (mine) {
+    query = query.eq("user_id", me.id);
+  } else if ($("#home select").value === "Following") {
     const follows = await must(db.from("follows").select("following").eq("follower", me.id));
     query = query.in("user_id", follows.map((f) => f.following));
   }
 
   const posts = await must(query);
-  $("#feed").replaceChildren(...posts.map(postCard));
-  $("#home .empty").hidden = posts.length > 0;
+  box.replaceChildren(...posts.map((post) => postCard(post, Boolean(mine))));
+
+  if (mine) {
+    if (!posts.length) box.append(el("p", "No posts yet."));
+  } else {
+    $("#home .empty").hidden = posts.length > 0;
+  }
 }
 
-function postCard(post) {
+function postCard(post, canDelete) {
   const card = el("fieldset");
   card.append(el("legend", "@" + post.profiles.username), el("p", post.body));
 
   for (const photo of post.post_media) {
     const src = `https://drive.google.com/thumbnail?id=${photo.drive_id}&sz=w1000`;
-    const image = el("img", "", { src, alt: "Post photo", width: 300 });
+    const image = el("img", "", { src, alt: "Post photo", loading: "lazy" });
     image.onerror = () => image.replaceWith(el("p", "Photo unavailable."));
     card.append(image);
   }
 
-  const liked = post.likes.some((like) => like.user_id === me.id);
-  card.append(button(`${liked ? "Unlike" : "Like"} (${post.likes.length})`, async () => {
+  // Like: only the button changes, the page does not reload
+  let liked = post.likes.some((like) => like.user_id === me.id);
+  let count = post.likes.length;
+  const label = () => `${liked ? "Unlike" : "Like"} (${count})`;
+  const likeButton = button(label(), async () => {
     const likes = db.from("likes");
     await must(liked
       ? likes.delete().match({ post_id: post.id, user_id: me.id })
       : likes.insert({ post_id: post.id }));
-    await showFeed();
-  }));
+    liked = !liked;
+    count += liked ? 1 : -1;
+    likeButton.textContent = label();
+  });
+  card.append(likeButton);
 
-  if (post.user_id === me.id) {
+  if (canDelete) {
     card.append(button("Delete", async () => {
       if (!confirm("Delete this post and its Drive photos?")) return;
       for (const photo of post.post_media) {
-        await driveRequest("drive/v3/files/" + photo.drive_id, { method: "DELETE" });
+        await driveRequest("drive/v3/files/" + photo.drive_id, { method: "DELETE" })
+          .catch((error) => {
+            if (!error.message.endsWith("404")) throw error;
+          });
       }
       await must(db.from("posts").delete().eq("id", post.id));
-      await showFeed();
+      card.remove();
+      await showCounts();
     }));
   }
 
-  for (const c of post.comments) card.append(el("p", `@${c.profiles.username}: ${c.body}`));
+  const comments = el("div");
+  for (const c of post.comments) comments.append(el("p", `@${c.profiles.username}: ${c.body}`));
 
   const input = el("input", "", { type: "text", placeholder: "Comment", maxLength: 500 });
-  card.append(input, button("Add comment", async () => {
-    await must(db.from("comments").insert({ post_id: post.id, body: input.value.trim() }));
-    await showFeed();
+  card.append(comments, input, button("Add comment", async () => {
+    const body = input.value.trim();
+    if (!body) return;
+    await must(db.from("comments").insert({ post_id: post.id, body }));
+    comments.append(el("p", `@${me.username}: ${body}`));
+    input.value = "";
   }));
   return card;
 }
@@ -344,6 +368,13 @@ async function start() {
   $("#home select")?.after(el("div", "", { id: "feed" }));
   $("#explore .empty")?.before(el("div", "", { id: "results" }));
 
+  // "Your posts" list on the profile page
+  const heading = $$("#profile h3").find((h) => h.textContent.trim() === "Your posts");
+  if (heading) {
+    heading.nextElementSibling.remove();
+    heading.after(el("div", "Loading...", { id: "myfeed" }));
+  }
+
   // Dark theme on every page
   let isDark = false;
   try { isDark = localStorage.getItem("dark") === "1"; } catch {}
@@ -358,7 +389,7 @@ async function start() {
   }
 
   await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js");
-  await loadScript("https://accounts.google.com/gsi/client");
+  loadScript("https://accounts.google.com/gsi/client").catch(() => {}); // loads in background
   db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   onButton("account", "Log in", logIn);
