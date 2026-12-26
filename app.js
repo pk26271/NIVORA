@@ -107,6 +107,7 @@ async function loadUser() {
 
 async function logOut() {
   await db.auth.signOut();
+  clearCache();
   location.href = "login.html";
 }
 
@@ -202,6 +203,7 @@ async function publish() {
     await must(db.from("post_media").insert(rows));
   }
 
+  clearCache();
   $("#create textarea").value = "";
   $('#create input[type="file"]').value = "";
   await showFeed();
@@ -228,13 +230,46 @@ async function showFeed() {
   }
 
   const posts = await must(query);
-  box.replaceChildren(...posts.map((post) => postCard(post, Boolean(mine))));
+  renderFeed(posts);
+  try {
+    sessionStorage.setItem(cacheKey(), JSON.stringify({ me, posts }));
+  } catch {}
+}
 
-  if (mine) {
-    if (!posts.length) box.append(el("p", "No posts yet."));
-  } else {
-    $("#home .empty").hidden = posts.length > 0;
+/* ----- Cache: shows old posts at once, then refreshes quietly ----- */
+const cacheKey = () => "nv-" + ($("#myfeed") ? "mine" : "home-" + $("#home select").value);
+
+function renderFeed(posts) {
+  const mine = $("#myfeed");
+  const box = mine || $("#feed");
+  const json = JSON.stringify(posts);
+
+  // Redraw only when something changed, so the screen does not blink
+  if (box.dataset.json !== json) {
+    box.dataset.json = json;
+    box.replaceChildren(...posts.map((post) => postCard(post, Boolean(mine))));
+    if (mine && !posts.length) box.append(el("p", "No posts yet."));
   }
+  if (!mine) $("#home .empty").hidden = posts.length > 0;
+}
+
+function showCached() {
+  if (!$("#feed") && !$("#myfeed")) return;
+  if ($("#home .empty")) $("#home .empty").hidden = true;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(cacheKey()));
+    if (!saved) return;
+    me = saved.me;
+    renderFeed(saved.posts);
+  } catch {}
+}
+
+function clearCache() {
+  try {
+    Object.keys(sessionStorage)
+      .filter((key) => key.startsWith("nv-"))
+      .forEach((key) => sessionStorage.removeItem(key));
+  } catch {}
 }
 
 function postCard(post, canDelete) {
@@ -274,6 +309,7 @@ function postCard(post, canDelete) {
       }
       await must(db.from("posts").delete().eq("id", post.id));
       card.remove();
+      clearCache();
       await showCounts();
     }));
   }
@@ -387,6 +423,8 @@ async function start() {
       try { localStorage.setItem("dark", dark.checked ? "1" : "0"); } catch {}
     };
   }
+
+  showCached(); // before any network request
 
   await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js");
   loadScript("https://accounts.google.com/gsi/client").catch(() => {}); // loads in background
