@@ -1,8 +1,8 @@
-// Create flow: choose > camera/gallery > edit > details > preview, or text > preview
+// Create flow: camera (default) / gallery > edit > details, or text > details
 Object.assign(P,{camera:'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',image:'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01',text:'M5 6h14M5 12h14M5 18h9',x:'M6 6l12 12M18 6L6 18',flip:'M5 9a7 7 0 0 1 13-2l1 2M19 4v5h-5M19 15a7 7 0 0 1-13 2l-1-2M5 20v-5h5',flash:'M13 3L5 14h6l-1 7 8-11h-6z',crop:'M7 3v14h14M3 7h14v14',rotate:'M5 12a7 7 0 1 0 2-5M5 3v5h5',sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v2M12 19v2M3 12h2M19 12h2',contrast:'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18',drop:'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z',filter:'M9 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM15 9a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',zoom:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4M8 11h6M11 8v6',undo:'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6'});
 const DEF={z:1,x:0,y:0,r:0,b:100,c:100,s:100,g:0,se:0,ratio:0};
 const FILTERS={Original:{b:100,c:100,s:100,g:0,se:0},Warm:{b:104,c:100,s:115,g:0,se:25},Soft:{b:108,c:90,s:90,g:0,se:0},Vivid:{b:100,c:115,s:140,g:0,se:0},Mono:{b:105,c:110,s:100,g:100,se:0}};
-const fresh=()=>({step:'choose',pics:[],i:0,tool:'',caption:'',loc:'',aud:'Public',topics:'',busy:false,error:'',facing:'environment',torch:false,shot:null});
+const fresh=()=>({step:'camera',pics:[],i:0,tool:'',caption:'',loc:'',aud:'Public',topics:'',busy:false,error:'',facing:'environment',torch:false,shot:null});
 let C=fresh(),stream=null;
 const stopCam=()=>{stream?.getTracks().forEach(t=>t.stop());stream=null};
 const go=s=>{if(s!=='camera')stopCam();C.step=s;C.error='';paint()};
@@ -30,28 +30,29 @@ function panel(){const t=C.tool,e=C.pics[C.i].e;if(!t)return'';
   else if(t==='filters')body=Object.keys(FILTERS).map(n=>cb('filter',n,'',n)).join('');
   else{const[min,max,step]=t==='zoom'?[1,4,.05]:[50,150,1],k=t==='zoom'?'z':t;body=`<input type="range" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${e[k]}" aria-label="${t}">`}
   return`<div class="panel">${body}${cb('tool','Apply','','','primary')}</div>`}
+const modes=on=>`<div class="modes">${[['text','Text','text'],['gallery','Gallery','image'],['camera','Camera','camera']].map(([k,l,i])=>k==='gallery'?picker(l,i,'multiple','mode'):`<button type="button" class="mode ${on===k?'on':''}" data-c="${k==='camera'?'cam':'text'}" aria-pressed="${on===k}">${I(i)}<span>${l}</span></button>`).join('')}</div>`;
+const publishBtn=()=>C.pics.length?`<button class="primary" disabled>Publish</button>`:`<button class="primary" data-c="publish" ${C.busy?'disabled':''}>${C.busy?'Publishing…':C.error?'Retry':'Publish'}</button>`;
 const STEPS={
-choose:()=>bar('Create','close')+`<div class="body choices">${cb('go','Photo post','image','photo','choice')}${cb('go','Text post','text','text','choice')}</div>`,
-photo:()=>bar('Photo post','home')+`<div class="body choices">${cb('cam','Open camera','camera','','choice')}${picker('Choose from gallery','image','multiple','choice')}</div>`,
-camera:()=>bar('Camera','photo',cb('torch','Flash','flash','',`act ${C.torch?'on':''}`))+`<div class="view">${C.shot?`<img src="${C.shot}" alt="Captured photo">`:'<video autoplay playsinline muted></video>'}${C.error?`<div class="note">${C.error}${picker('Use device camera','camera','capture="environment"','btn')}</div>`:''}</div><footer>${C.shot?cb('retake','Retake','')+cb('use','Use photo','','','primary'):`${picker(C.pics.length?`<img src="${C.pics.at(-1).src}" alt="">`:'Gallery','image','multiple')}<button class="shutter" data-c="snap" aria-label="Take photo"></button>${cb('flip','Switch camera','flip','','act')}`}</footer>`,
-gallery:()=>bar(`${C.pics.length} selected`,'photo')+`<div class="body">${C.pics.length?thumbs(true):'<p class="muted">No photos selected.</p>'}${picker('Add photos (up to 10)','plus','multiple','btn')}</div><footer>${C.pics.length?next('edit'):''}</footer>`,
-edit:()=>bar('Edit','gallery',next('details'))+`<div class="view"><canvas id="stage" aria-label="Photo preview. Drag to move, pinch to zoom"></canvas></div>${C.pics.length>1?thumbs(true):''}${panel()}<div class="tools">${cb('undo','Undo','undo')}${cb('reset','Reset','x')}${TOOLS.map(([k,l,i])=>cb('tool',l,i,k,C.tool===k?'on':'')).join('')}</div>`,
-details:()=>bar('New post','edit',next('preview','Preview'))+`<div class="body">${thumbs()}<label>Caption<textarea data-f="caption" rows="4" maxlength="500">${esc(C.caption)}</textarea>${counter(500)}</label><label>Location<input data-f="loc" maxlength="80" value="${esc(C.loc)}"></label>${audience()}<label>Alt text for photo ${C.i+1}<input data-f="alt" value="${esc(C.pics[C.i].alt)}" placeholder="Describe the photo"></label></div>`,
-text:()=>bar('Text post','home',next('preview','Preview'))+`<div class="body"><textarea class="write" data-f="caption" maxlength="500" placeholder="Write what is on your mind">${esc(C.caption)}</textarea>${counter(500)}<label>Topics (optional)<input data-f="topics" value="${esc(C.topics)}" placeholder="books, travel"></label>${audience()}</div>`,
-preview:()=>{const n=C.pics.length;return bar('Preview',n?'details':'text')+`<div class="body"><b>${esc(db.me.name)} <span class="muted">@${esc(db.me.username)}</span></b>${n?`<div class="slides">${C.pics.map(p=>`<img src="${shot(p,1200)}" alt="${esc(p.alt)}">`).join('')}</div>`:''}<p class="big">${esc(n?C.caption:fullText())}</p><span class="muted">${C.loc&&n?esc(C.loc)+' · ':''}${C.aud==='Sirf main'?'Private':C.aud}</span>${n?'<div class="card">Photo publishing is not available yet. It needs the Google Drive backend (Stage 6). You can save your edited photos to this device.</div>':''}${C.error?`<p class="err" role="alert">${esc(C.error)}</p>`:''}</div><footer>${n?cb('download','Save to device','','','primary'):`<button class="primary" data-c="publish" ${C.busy?'disabled':''}>${C.busy?'Publishing…':C.error?'Retry':'Publish'}</button>`}</footer>`}};
+camera:()=>`<div class="cam">${C.shot?`<img src="${C.shot}" alt="Captured photo">`:'<video autoplay playsinline muted></video>'}
+<div class="camtop">${cb('close','Close','x','','act glass')}<b>nivora</b>${cb('torch','Flash','flash','',`act glass ${C.torch?'lit':''}`)}</div>
+${C.error?`<div class="note"><p>${C.error}</p>${cb('cam','Try again','','','primary')}${picker('Use device camera','camera','capture="environment"','btn')}</div>`:''}
+<div class="cambottom">${C.shot?`<div class="confirm">${cb('retake','Retake','')}${cb('use','Use photo','','','primary')}</div>`:`<div class="controls">${picker(C.pics.length?`<img src="${C.pics.at(-1).src}" alt="">`:I('image'),'plus','multiple','recent').replace(/<svg class="ic"[^]*?<\/svg><span>/,'<span>')}<button type="button" class="shutter" data-c="snap" aria-label="Take photo"></button>${cb('flip','Switch camera','flip','','act glass')}</div>${C.pics.length?cb('edit',`Edit ${C.pics.length} selected`,'','','primary pill'):''}${modes('camera')}`}</div></div>`,
+edit:()=>bar('Edit','cam',next('details'))+`<div class="view"><canvas id="stage" aria-label="Photo preview. Drag to move, pinch to zoom"></canvas></div>${thumbs(true)}${panel()}<div class="tools">${cb('undo','Undo','undo')}${cb('reset','Reset','x')}${TOOLS.map(([k,l,i])=>cb('tool',l,i,k,C.tool===k?'on':'')).join('')}</div>`,
+text:()=>bar('Text post','close',next('details'))+`<div class="body"><textarea class="write" data-f="caption" maxlength="500" placeholder="What is on your mind?">${esc(C.caption)}</textarea>${counter(500)}<label>Topics (optional)<input data-f="topics" value="${esc(C.topics)}" placeholder="books, travel"></label></div>${modes('text')}`,
+details:()=>{const n=C.pics.length;return bar('New post',n?'edit':'text')+`<div class="body">${n?`<div class="slides">${C.pics.map(p=>`<img src="${shot(p,900)}" alt="${esc(p.alt)}">`).join('')}</div><label>Caption<textarea data-f="caption" rows="3" maxlength="500">${esc(C.caption)}</textarea>${counter(500)}</label>`:`<div class="card"><p class="big">${esc(fullText()||'Nothing written yet')}</p></div>`}<label>Location (optional)<input data-f="loc" maxlength="80" value="${esc(C.loc)}"></label>${audience()}${n?'<div class="card">Photo publishing needs photo storage, which is not set up yet. You can save the edited photos for now.</div>'+cb('download','Save to device',''):''}${C.error?`<p class="err" role="alert">${esc(C.error)}</p>`:''}</div><footer>${publishBtn()}</footer>`}};
 function paint(){const f=$('#flow');if(!f)return;f.innerHTML=STEPS[C.step]();if(C.step==='edit')redraw();const v=f.querySelector('video');if(v&&stream)v.srcObject=stream}
 async function startCam(){stopCam();C.step='camera';C.error='';C.shot=null;C.torch=false;paint();
   try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:C.facing,width:{ideal:1920}},audio:false});
-    if(C.step!=='camera'||route()[0]!=='create')return s.getTracks().forEach(t=>t.stop());stopCam();stream=s;paint()}
+    if(C.step!=='camera'||route()[0]!=='create')return s.getTracks().forEach(t=>t.stop());if(document.hidden)return s.getTracks().forEach(t=>t.stop());stopCam();stream=s;paint()}
   catch(e){C.error=e.name==='NotAllowedError'?'Camera permission was denied.':'No camera is available here.';paint()}}
 const acts={
-  go,close:()=>{C=fresh();location.hash='home'},home:()=>go('choose'),photo:()=>go('photo'),gallery:()=>go('gallery'),edit:()=>go('edit'),details:()=>go('details'),text:()=>go('text'),
+  close:()=>{C=fresh();location.hash='home'},go,edit:()=>go('edit'),details:()=>go('details'),text:()=>go('text'),
   cam:startCam,flip:()=>{C.facing=C.facing==='user'?'environment':'user';startCam()},retake:startCam,
   torch:async()=>{const t=stream?.getVideoTracks()[0];if(!t?.getCapabilities?.().torch)return toast('Flash is not supported on this camera');C.torch=!C.torch;await t.applyConstraints({advanced:[{torch:C.torch}]});paint()},
-  snap:()=>{const v=$('#flow video');if(!v?.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);C.shot=c.toDataURL('image/jpeg',.95);stopCam();paint()},
+  snap:()=>{const v=$('#flow video');if(!v?.videoWidth)return;const c=document.createElement('canvas');const box=v.clientWidth/v.clientHeight,w=Math.min(v.videoWidth,v.videoHeight*box),h=w/box;c.width=w;c.height=h;c.getContext('2d').drawImage(v,(v.videoWidth-w)/2,(v.videoHeight-h)/2,w,h,0,0,w,h);C.shot=c.toDataURL('image/jpeg',.95);stopCam();paint()},
   use:async()=>{await add(C.shot);C.shot=null;C.i=C.pics.length-1;go('edit')},
   sel:v=>{C.i=+v;paint()},
-  del:v=>{C.pics.splice(+v,1);C.i=Math.max(0,Math.min(C.i,C.pics.length-1));C.pics.length?paint():go('gallery')},
+  del:v=>{C.pics.splice(+v,1);C.i=Math.max(0,Math.min(C.i,C.pics.length-1));C.pics.length?paint():startCam()},
   left:v=>{const i=+v;[C.pics[i-1],C.pics[i]]=[C.pics[i],C.pics[i-1]];C.i=i-1;paint()},
   tool:v=>{if(v==='rotate'){snap();const e=C.pics[C.i].e;e.r=(e.r+90)%360;return redraw()}if(v==='bw'){snap();const e=C.pics[C.i].e;e.g=e.g?0:100;return redraw()}if(v)snap();C.tool=v;paint()},
   ratio:v=>{snap();C.pics[C.i].e.ratio=+v;paint()},filter:v=>{snap();Object.assign(C.pics[C.i].e,FILTERS[v]);redraw()},
@@ -63,10 +64,10 @@ const acts={
     try{const{error}=await sb.from('posts').insert({body,aud:C.aud,location:C.loc||null});if(error)throw error;C=fresh();toast('Post published');location.hash='home';await load()}
     catch(e){C.busy=false;C.error=e.message||'Publishing failed';paint()}}};
 views.create=()=>'<div id="flow" class="flow"></div>';
-const prev=render;render=function(){prev();const on=route()[0]==='create'&&!!db.user;document.body.classList.toggle('inflow',on);if(on){$('#nav').innerHTML='';paint()}else stopCam()};
+let wasOn=false;const prev=render;render=function(){prev();const on=route()[0]==='create'&&!!db.user;document.body.classList.toggle('inflow',on);const entered=on&&!wasOn;wasOn=on;if(on){$('#nav').innerHTML='';entered?startCam():paint()}else stopCam()};
 document.addEventListener('click',e=>{const el=e.target.closest('[data-c]');if(el)acts[el.dataset.c]?.(el.dataset.v)});
 document.addEventListener('change',async e=>{const t=e.target;if(!t.matches('[data-pick]')||!t.files.length)return;
-  for(const f of [...t.files].filter(f=>f.type.startsWith('image/')))await add(URL.createObjectURL(f));go('gallery')});
+  for(const f of [...t.files].filter(f=>f.type.startsWith('image/')))await add(URL.createObjectURL(f));C.i=Math.max(0,C.pics.length-1);go('edit')});
 document.addEventListener('input',e=>{const t=e.target,{f,r}=t.dataset;
   if(f==='alt')C.pics[C.i].alt=t.value;else if(f){C[f]=t.value;if(f==='caption')$('#count').textContent=t.value.length+'/500'}
   if(r){C.pics[C.i].e[r]=+t.value;redraw()}});
@@ -78,5 +79,5 @@ document.addEventListener('pointermove',e=>{const o=pts.get(e.pointerId);if(!o||
   else{p.x+=(e.clientX-o[0])*2/box.width;p.y+=(e.clientY-o[1])*2/box.height}
   pts.set(e.pointerId,[e.clientX,e.clientY]);redraw()});
 for(const t of['pointerup','pointercancel'])document.addEventListener(t,e=>pts.delete(e.pointerId));
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream){stopCam();C.step='photo';paint()}});
+document.addEventListener('visibilitychange',()=>{if(route()[0]!=='create')return;if(document.hidden)stopCam();else if(C.step==='camera'&&!C.shot)startCam()});
 render();
