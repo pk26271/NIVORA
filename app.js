@@ -240,18 +240,55 @@ async function showFeed() {
 /* ----- Cache: shows old posts at once, then refreshes quietly ----- */
 const cacheKey = () => "nv-" + ($("#myfeed") ? "mine" : "home-" + $("#home select").value);
 
+// Unchanged posts stay on screen, so nothing blinks
 function renderFeed(posts) {
   const mine = $("#myfeed");
-  const box = mine || $("#feed");
-  const json = JSON.stringify(posts);
+  if (mine) return renderGrid(mine, posts, true);
 
-  // Redraw only when something changed, so the screen does not blink
-  if (box.dataset.json !== json) {
-    box.dataset.json = json;
-    box.replaceChildren(...posts.map((post) => postCard(post, Boolean(mine))));
-    if (mine && !posts.length) box.append(el("p", "No posts yet."));
-  }
-  if (!mine) $("#home .empty").hidden = posts.length > 0;
+  const box = $("#feed");
+  const old = new Map([...box.children].map((card) => [card.dataset.id, card]));
+  posts.forEach((post, index) => {
+    const json = JSON.stringify(post);
+    let card = old.get(String(post.id));
+    if (!card || card.dataset.json !== json) {
+      card?.remove();
+      card = postCard(post, false);
+      Object.assign(card.dataset, { id: post.id, json });
+    }
+    if (box.children[index] !== card) box.insertBefore(card, box.children[index] || null);
+  });
+  while (box.children.length > posts.length) box.lastChild.remove();
+  $("#home .empty").hidden = posts.length > 0;
+}
+
+/* ----- 3 column grid and full screen post ----- */
+function renderGrid(box, posts, canDelete) {
+  const json = JSON.stringify(posts);
+  if (box.dataset.json === json) return;
+  box.dataset.json = json;
+  box.className = "grid";
+  box.replaceChildren(...posts.map((post) => {
+    const photo = post.post_media[0];
+    const tile = el("button", photo ? "" : post.body.slice(0, 60), { type: "button" });
+    if (photo) tile.append(el("img", "", { src: `https://drive.google.com/thumbnail?id=${photo.drive_id}&sz=w400`, alt: "Post" }));
+    tile.onclick = () => openPost(post, canDelete);
+    return tile;
+  }));
+  if (!posts.length) box.append(el("p", "No posts yet."));
+}
+
+function openPost(post, canDelete) {
+  const viewer = el("div", "", { className: "viewer" });
+  const back = el("button", "‹ Back", { type: "button" });
+  back.onclick = () => history.back();
+  const card = postCard(post, canDelete);
+  viewer.append(back, card);
+  document.body.append(viewer);
+  history.pushState({}, "", location.href);
+  // close after delete
+  new MutationObserver((_, watcher) => {
+    if (!card.isConnected) { watcher.disconnect(); history.back(); showFeed(); }
+  }).observe(viewer, { childList: true });
 }
 
 function showCached() {
@@ -489,6 +526,10 @@ async function initPage() {
 
   await loadUser();
   await social();
+  if ($("#create")) {
+    if (!window.openStudio) await loadScript("editor.js");
+    openStudio();
+  }
 
   if ($("#explore")) {
     let timer;
@@ -506,9 +547,26 @@ const pageCache = new Map();
 let currentPath = location.pathname + location.search;
 let latest = 0;
 
+const views = new Map();
 async function go(url, push = true) {
+  if (/(index|profile)\.html$/.test(currentPath)) {
+    views.set(currentPath, { y: window.scrollY, cls: document.body.className,
+      nodes: [...document.querySelectorAll("body > header, body > main, body > nav")] });
+  }
   const target = new URL(url, location.href);
   const ticket = ++latest;
+
+  const saved = views.get(target.pathname + target.search);
+  if (saved) {
+    if (push) history.pushState({}, "", target.href);
+    currentPath = target.pathname + target.search;
+    document.body.className = saved.cls;
+    document.querySelectorAll("body > header, body > main, body > nav").forEach((n) => n.remove());
+    document.body.prepend(...saved.nodes);
+    window.scrollTo(0, saved.y);
+    await Promise.all([showFeed(), showCounts()]);
+    return;
+  }
 
   if (!pageCache.has(target.pathname)) {
     const response = await fetch(target.pathname);
@@ -540,6 +598,7 @@ document.addEventListener("click", (event) => {
 });
 
 window.addEventListener("popstate", () => {
+  document.querySelector(".viewer")?.remove();
   if (currentPath !== location.pathname + location.search) run(() => go(location.href, false));
 });
 
@@ -600,7 +659,9 @@ async function showUser(name) {
   );
 
   if (!box.isConnected) return;
-  box.replaceChildren(card, ...posts.map((post) => postCard(post, false)));
+  const grid = el("div");
+  renderGrid(grid, posts, false);
+  box.replaceChildren(card, grid);
 }
 
 /* ---------- 10. Follow requests, notifications, photo, password ---------- */
