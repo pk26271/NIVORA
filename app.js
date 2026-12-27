@@ -708,10 +708,10 @@ async function showChat() {
 
   if (!name) {
     const rows = await must(db.from("follows").select("following").eq("follower", me.id));
-    const people = await must(db.from("profiles").select("username").in("id", rows.map((r) => r.following)));
+    const people = await must(db.from("profiles").select("username, avatar").in("id", rows.map((r) => r.following)));
     box.replaceChildren(...people.map((p) => {
-      const row = el("p");
-      row.append(el("a", "Chat with @" + p.username, { href: "messages.html?to=" + p.username }));
+      const row = el("a", "", { className: "person card", href: "messages.html?to=" + p.username });
+      row.append(userPhoto(p), el("b", "@" + p.username));
       return row;
     }));
     if (!people.length) box.append(el("p", "Follow someone, or open a profile and tap Message."));
@@ -745,12 +745,18 @@ async function showChat() {
         const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: toBytes(m.iv) }, key, toBytes(m.body));
         text = new TextDecoder().decode(plain);
       } catch {}
-      return el("p", (m.sender === me.id ? "You: " : "@" + other.username + ": ") + text);
+      const bubble = el("p", text, { className: m.sender === me.id ? "msg mine" : "msg" });
+      bubble.append(el("small", new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })));
+      return bubble;
     }));
     list.replaceChildren(...lines);
+    window.scrollTo(0, document.body.scrollHeight);
   }
 
-  box.append(el("h3", "@" + other.username), list, input, timer, button("Send", async () => {
+  const head = el("div", "", { className: "person" });
+  head.append(el("a", "‹", { className: "back", href: "messages.html" }), userPhoto(other), userLink(other.username));
+  const composer = el("div", "", { className: "composer" });
+  const send = button("Send", async () => {
     const text = input.value.trim();
     if (!text) return;
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -762,7 +768,11 @@ async function showChat() {
     }));
     input.value = "";
     await refresh();
-  }));
+  });
+  composer.append(timer, input, send);
+  input.onkeydown = (event) => { if (event.key === "Enter") send.click(); };
+  list.className = "chat";
+  box.append(head, list, composer);
 
   await refresh();
   const poll = setInterval(() => {
@@ -944,6 +954,7 @@ async function social() {
     }));
   }
 
+  if ($("#privacy")) await showBlocked();
   await showChat();
   try {
     await showCommunities();
@@ -974,5 +985,33 @@ document.head.append(
   el("link", "", { rel: "icon", href: "icon-192.png" })
 );
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+/* ---------- 16. Unblock and small toast messages ---------- */
+async function showBlocked() {
+  const heading = $$("#privacy h3").find((h) => h.textContent.trim() === "Blocked users");
+  if (!heading) return;
+  const box = heading.nextElementSibling;
+  const rows = await must(db.from("blocks").select("blocked").eq("blocker", me.id));
+  const people = await must(db.from("profiles").select("id, username").in("id", rows.map((r) => r.blocked)));
+  box.replaceChildren(...people.map((p) => {
+    const row = el("span", "@" + p.username + " ");
+    row.append(button("Unblock", async () => {
+      await must(db.from("blocks").delete().match({ blocker: me.id, blocked: p.id }));
+      clearCache();
+      await showBlocked();
+    }));
+    return row;
+  }));
+  if (!people.length) box.textContent = "Nobody is blocked.";
+}
+
+window.alert = (message) => {
+  const text = String(message).includes('table "messages"')
+    ? "Message not sent. One of you may have blocked the other."
+    : message;
+  const toast = el("div", text, { className: "toast" });
+  document.body.append(toast);
+  setTimeout(() => toast.remove(), 3500);
+};
 
 run(initPage);
