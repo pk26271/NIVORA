@@ -56,7 +56,6 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['login','sign
   }catch(x){console.error(x)}finally{btn.disabled=false}
 },true);
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-a]');if(!el)return;const{a,v}=el.dataset;
-  if(['delete','friend','block','report','join'].includes(a)){stop(e);return toast('This feature is coming soon')}
   if(!['like','save','follow','remove','logout','forgot'].includes(a))return;stop(e);
   try{
     if(a==='like'){const p=db.posts.find(x=>x.id===v);ok(p.liked?await sb.from('likes').delete().match({post_id:v,user_id:uid}):await sb.from('likes').insert({post_id:v}))}
@@ -68,7 +67,6 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a]'
     await load();
   }catch(x){console.error(x)}
 },true);
-document.addEventListener('submit',e=>{if(e.target.id==='gpost'){stop(e);toast('This feature is coming soon')}},true);
 document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='send'&&f.id!=='reply')return;stop(e);
   const text=new FormData(f).get('t').trim(),btn=f.querySelector('.primary');if(!text)return;btn.disabled=true;
   try{
