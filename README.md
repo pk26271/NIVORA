@@ -1,7 +1,8 @@
 # Nivora
 
-1. Supabase SQL Editor mein schema.sql chalayein.
-2. Authentication > URL Configuration mein Site URL aur Redirect URL mein apni site ka address daalein.
-3. GitHub repo mein saari files upload karke Settings > Pages chalu karein.
+1. Run schema.sql once in the Supabase SQL Editor.
+2. Add your site URL under Authentication > URL Configuration.
+3. Upload all files to GitHub and enable Settings > Pages.
 
-Live: auth, profile, text posts, like, follow, comments, save, realtime chat. Baaki: friends, communities, notifications, block/report, account delete, Drive.
+Working: auth, profile, text posts, likes, follows, comments, saves, realtime chat.
+Pending: friends, communities, notifications, block/report, account delete, Google Drive.

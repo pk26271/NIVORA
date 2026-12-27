@@ -1,4 +1,4 @@
-// Stage 5A+5B: auth, profile, posts, likes, follows, comments, saves, realtime chat.
+// Supabase: auth, profile, posts, likes, follows, comments, saves, realtime chat.
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{flowType:'pkce'}});
 let uid=null,ids={},channel=null,presence=null;
 const nameOf=id=>Object.keys(ids).find(n=>ids[n]===id);
@@ -9,11 +9,11 @@ async function loadChats(){
     (db.chats[u]??=[]).push({me,t:m.body,at:new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),unread:!me&&!m.read_at,read:!!m.read_at,ts:m.created_at})}
 }
 function markRead(){const[v,u]=route();if(uid&&v==='chat'&&ids[u])sb.from('messages').update({read_at:new Date().toISOString()}).eq('sender',ids[u]).eq('receiver',uid).is('read_at',null).then(({error})=>error&&console.error(error))}
-// Naya message aane par type kiya hua text bachakar screen dobara banata hai
+// New message aane par type kiya hua text bachakar screen dobara banata hai
 async function refreshChat(){await loadChats();const[v]=route();if(v!=='chat'&&v!=='messages')return save();
   const q=v==='chat'?'#send [name=t]':'#chatq',old=$(q)?.value;markRead();render();if(old&&$(q))$(q).value=old}
 function listen(){if(channel)return;
-  channel=sb.channel('dm-'+uid).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'receiver=eq.'+uid},()=>{toast('Naya message');refreshChat().catch(console.error)})
+  channel=sb.channel('dm-'+uid).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'receiver=eq.'+uid},()=>{toast('New message');refreshChat().catch(console.error)})
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages',filter:'sender=eq.'+uid},()=>refreshChat().catch(console.error)).subscribe();
   const p=sb.channel('online',{config:{presence:{key:uid}}});presence=p;
   p.on('presence',{event:'sync'},()=>{online=new Set(Object.keys(p.presenceState()).map(nameOf));const v=route()[0];if(v==='chat'||v==='messages')render()}).subscribe(s=>s==='SUBSCRIBED'&&p.track({at:Date.now()}))}
@@ -33,7 +33,7 @@ async function load(){
   await loadChats();listen();
   save();if(['#login','#signup',''].includes(location.hash))location.hash='home';markRead();render();
 }
-// Capture phase: app.js ke demo handlers se pehle chalta hai
+// Capture phase: runs before the demo handlers in app.js
 const stop=e=>{e.preventDefault();e.stopImmediatePropagation()};
 document.addEventListener('submit',async e=>{const f=e.target;if(!['login','signup','create','me','newpass'].includes(f.id))return;stop(e);
   const d=Object.fromEntries(new FormData(f)),btn=f.querySelector('.primary'),err=m=>{const x=f.querySelector('.err');x?x.textContent=m:toast(m)};
@@ -41,41 +41,41 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['login','sign
   try{
     if(f.id==='login'){const{error}=await sb.auth.signInWithPassword({email:d.id.trim(),password:d.password});if(error)return err(error.message);await load()}
     if(f.id==='signup'){const u=d.username.trim().toLowerCase();
-      if(!d.name.trim()||!d.dob)return err('Saari fields bharein.');
-      if(!/^[a-z0-9_]{3,20}$/.test(u))return err('Username: 3-20 letters, numbers ya _');
-      if(d.password.length<8||d.password!==d.confirm)return err('Password 8+ ho aur dono same hon.');
-      if(!d.terms)return err('Terms se sehmati zaroori hai.');
+      if(!d.name.trim()||!d.dob)return err('Fill in all fields.');
+      if(!/^[a-z0-9_]{3,20}$/.test(u))return err('Username: 3-20 letters, numbers or _');
+      if(d.password.length<8||d.password!==d.confirm)return err('Passwords must match and be 8+ characters.');
+      if(!d.terms)return err('You must accept the terms.');
       const{data,error}=await sb.auth.signUp({email:d.email.trim(),password:d.password,options:{data:{username:u,name:d.name.trim(),dob:d.dob},emailRedirectTo:location.origin+location.pathname}});
-      if(error)return err(/database/i.test(error.message)?'Shayad username pehle se liya hua hai.':error.message);
-      if(data.session)await load();else err('Email check karke account confirm karein.')}
-    if(f.id==='create'){if($('#preview').src&&!$('#preview').hidden)return err('Photo posts Stage 6 (Google Drive) mein aayenge. Abhi photo hatayein.');
-      if(!d.text.trim())return err('Kuch likhein.');
+      if(error)return err(/database/i.test(error.message)?'That username may already be taken.':error.message);
+      if(data.session)await load();else err('Check your email to confirm your account.')}
+    if(f.id==='create'){if($('#preview').src&&!$('#preview').hidden)return err('Photo posts arrive in Stage 6 (Google Drive). Remove the photo for now.');
+      if(!d.text.trim())return err('Write something.');
       ok(await sb.from('posts').insert({body:d.text.trim(),aud:d.aud,location:d.loc||null}));await load();location.hash='home'}
     if(f.id==='me'){ok(await sb.from('profiles').update({name:d.name,bio:d.bio}).eq('id',uid));$('#modal').close();await load()}
-    if(f.id==='newpass'){ok(await sb.auth.updateUser({password:d.p}));$('#modal').close();toast('Password badal gaya')}
+    if(f.id==='newpass'){ok(await sb.auth.updateUser({password:d.p}));$('#modal').close();toast('Password changed')}
   }catch(x){console.error(x)}finally{btn.disabled=false}
 },true);
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-a]');if(!el)return;const{a,v}=el.dataset;
-  if(['delete','friend','block','report','join'].includes(a)){stop(e);return toast('Ye Stage 5 ke agle hisse mein judega')}
+  if(['delete','friend','block','report','join'].includes(a)){stop(e);return toast('This feature is coming soon')}
   if(!['like','save','follow','remove','logout','forgot'].includes(a))return;stop(e);
   try{
     if(a==='like'){const p=db.posts.find(x=>x.id===v);ok(p.liked?await sb.from('likes').delete().match({post_id:v,user_id:uid}):await sb.from('likes').insert({post_id:v}))}
     if(a==='save'){const p=db.posts.find(x=>x.id===v);ok(p.saved?await sb.from('saves').delete().match({post_id:v,user_id:uid}):await sb.from('saves').insert({post_id:v}))}
-    if(a==='follow'){if(!ids[v])return toast('User nahi mila');ok(db.following.includes(v)?await sb.from('follows').delete().match({follower:uid,following:ids[v]}):await sb.from('follows').insert({following:ids[v]}))}
+    if(a==='follow'){if(!ids[v])return toast('User not found');ok(db.following.includes(v)?await sb.from('follows').delete().match({follower:uid,following:ids[v]}):await sb.from('follows').insert({following:ids[v]}))}
     if(a==='remove'){ok(await sb.from('posts').delete().eq('id',v));$('#modal').close()}
     if(a==='logout'){await sb.auth.signOut();location.hash='login'}
-    if(a==='forgot'){const m=$('#login [name=id]').value.trim();if(!m)return toast('Pehle email likhein');ok(await sb.auth.resetPasswordForEmail(m,{redirectTo:location.origin+location.pathname}));return toast('Reset email bheja gaya')}
+    if(a==='forgot'){const m=$('#login [name=id]').value.trim();if(!m)return toast('Enter your email first');ok(await sb.auth.resetPasswordForEmail(m,{redirectTo:location.origin+location.pathname}));return toast('Reset email sent')}
     await load();
   }catch(x){console.error(x)}
 },true);
-document.addEventListener('submit',e=>{if(e.target.id==='gpost'){stop(e);toast('Ye Stage 5 ke agle hisse mein judega')}},true);
+document.addEventListener('submit',e=>{if(e.target.id==='gpost'){stop(e);toast('This feature is coming soon')}},true);
 document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='send'&&f.id!=='reply')return;stop(e);
   const text=new FormData(f).get('t').trim(),btn=f.querySelector('.primary');if(!text)return;btn.disabled=true;
   try{
-    if(f.id==='send'){const to=ids[f.dataset.u];if(!to)return toast('User nahi mila');ok(await sb.from('messages').insert({receiver:to,body:text}));f.reset();await refreshChat()}
-    else{ok(await sb.from('comments').insert({post_id:f.dataset.id,body:text.slice(0,300)}));$('#modal').close();await load();toast('Reply bhej diya')}
+    if(f.id==='send'){const to=ids[f.dataset.u];if(!to)return toast('User not found');ok(await sb.from('messages').insert({receiver:to,body:text}));f.reset();await refreshChat()}
+    else{ok(await sb.from('comments').insert({post_id:f.dataset.id,body:text.slice(0,300)}));$('#modal').close();await load();toast('Reply sent')}
   }catch(x){console.error(x)}finally{btn.disabled=false}
 },true);
 addEventListener('hashchange',markRead);
-sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')setTimeout(()=>modal('<form id="newpass"><label>Naya password<input name="p" type="password" minlength="8" required></label><button class="primary">Save</button></form>'))});
+sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')setTimeout(()=>modal('<form id="newpass"><label>New password<input name="p" type="password" minlength="8" required></label><button class="primary">Save</button></form>'))});
 load().catch(e=>{console.error(e);loadError=true}).finally(()=>{loading=false;render()});
