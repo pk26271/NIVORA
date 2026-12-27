@@ -13,8 +13,8 @@ function modal(html){const d=$('#modal');d.innerHTML=html+'<p><button data-a="cl
 const b=(label,a,v='',cls='')=>`<button type="button" class="${cls}" data-a="${a}" data-v="${esc(v)}">${label}</button>`;
 const field=(l,n,type='text',val='')=>`<label>${l}<input name="${n}" type="${type}" value="${esc(val)}" required></label>`;
 const empty=t=>`<div class="card muted">${t}</div>`;
-const who=u=>`<div class="card"><div class="row between"><a href="#user/${u}">@${u}</a><span class="row">${b(db.following.includes(u)?'Following':'Follow','follow',u)}</span></div></div>`;
-const post=p=>`<article class="card"><div class="row between"><a href="#user/${esc(p.by)}">@${esc(p.by)}</a>${b('⋯','options',p.id)}</div>${p.img?`<img src="${p.img}" alt="Post photo">`:''}<p class="big">${esc(p.text)}</p><span class="muted">${esc(p.aud)} ${esc(p.loc||'')}</span><div class="row">${b('Like '+p.likes,'like',p.id,p.liked?'on':'')}${b('Reply '+p.comments.length,'comments',p.id)}${b(p.saved?'Saved':'Save','save',p.id,p.saved?'on':'')}${b('Share','share',p.id)}</div></article>`;
+let who=u=>`<div class="card"><div class="row between"><a href="#user/${u}">@${u}</a><span class="row">${b(db.following.includes(u)?'Following':'Follow','follow',u)}</span></div></div>`;
+let post=p=>`<article class="card"><div class="row between"><a href="#user/${esc(p.by)}">@${esc(p.by)}</a>${b('⋯','options',p.id)}</div>${p.img?`<img src="${p.img}" alt="Post photo">`:''}<p class="big">${esc(p.text)}</p><span class="muted">${esc(p.aud)} ${esc(p.loc||'')}</span><div class="row">${b('Like '+p.likes,'like',p.id,p.liked?'on':'')}${b('Reply '+p.comments.length,'comments',p.id)}${b(p.saved?'Saved':'Save','save',p.id,p.saved?'on':'')}${b('Share','share',p.id)}</div></article>`;
 const visible=()=>db.posts.filter(p=>!db.blocked.includes(p.by));
 const list=(a,f,t)=>a.length?a.map(f).join(''):empty(t);
 const views={

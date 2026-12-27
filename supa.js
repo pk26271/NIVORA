@@ -1,24 +1,27 @@
 // Stage 5A+5B: auth, profile, posts, likes, follows, comments, saves, realtime chat.
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{flowType:'pkce'}});
-let uid=null,ids={},channel=null;
+let uid=null,ids={},channel=null,presence=null;
 const nameOf=id=>Object.keys(ids).find(n=>ids[n]===id);
 async function loadChats(){
   const rows=ok(await sb.from('messages').select('sender,receiver,body,read_at,created_at').order('created_at',{ascending:false}).limit(500)).reverse();
   db.chats={};
   for(const m of rows){const me=m.sender===uid,u=nameOf(me?m.receiver:m.sender);if(!u)continue;
-    (db.chats[u]??=[]).push({me,t:m.body,at:new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),unread:!me&&!m.read_at})}
+    (db.chats[u]??=[]).push({me,t:m.body,at:new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),unread:!me&&!m.read_at,read:!!m.read_at,ts:m.created_at})}
 }
 function markRead(){const[v,u]=route();if(uid&&v==='chat'&&ids[u])sb.from('messages').update({read_at:new Date().toISOString()}).eq('sender',ids[u]).eq('receiver',uid).is('read_at',null).then(({error})=>error&&console.error(error))}
 // Naya message aane par type kiya hua text bachakar screen dobara banata hai
 async function refreshChat(){await loadChats();const[v]=route();if(v!=='chat'&&v!=='messages')return save();
   const q=v==='chat'?'#send [name=t]':'#chatq',old=$(q)?.value;markRead();render();if(old&&$(q))$(q).value=old}
 function listen(){if(channel)return;
-  channel=sb.channel('dm-'+uid).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'receiver=eq.'+uid},()=>{toast('Naya message');refreshChat().catch(console.error)}).subscribe()}
+  channel=sb.channel('dm-'+uid).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'receiver=eq.'+uid},()=>{toast('Naya message');refreshChat().catch(console.error)})
+    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages',filter:'sender=eq.'+uid},()=>refreshChat().catch(console.error)).subscribe();
+  const p=sb.channel('online',{config:{presence:{key:uid}}});presence=p;
+  p.on('presence',{event:'sync'},()=>{online=new Set(Object.keys(p.presenceState()).map(nameOf));const v=route()[0];if(v==='chat'||v==='messages')render()}).subscribe(s=>s==='SUBSCRIBED'&&p.track({at:Date.now()}))}
 const ok=({data,error})=>{if(error){toast(error.message);throw error}return data};
 async function load(){
   const{data:{session}}=await sb.auth.getSession();
   uid=session?.user.id||null;db.posts=[];db.chats={};db.requests=[];db.friends=[];db.following=[];
-  if(!uid){if(channel){sb.removeChannel(channel);channel=null}db.user=null;save();return render()}
+  if(!uid){if(channel){sb.removeChannel(channel);sb.removeChannel(presence);channel=null;online=new Set}db.user=null;save();return render()}
   const people=ok(await sb.from('profiles').select('id,username,name,bio').limit(100));
   ids=Object.fromEntries(people.map(p=>[p.username,p.id]));
   const me=people.find(p=>p.id===uid)||ok(await sb.from('profiles').select().eq('id',uid).single());
@@ -75,4 +78,4 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='send'&&
 },true);
 addEventListener('hashchange',markRead);
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')setTimeout(()=>modal('<form id="newpass"><label>Naya password<input name="p" type="password" minlength="8" required></label><button class="primary">Save</button></form>'))});
-load().catch(console.error);
+load().catch(e=>{console.error(e);loadError=true}).finally(()=>{loading=false;render()});
