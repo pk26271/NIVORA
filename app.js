@@ -218,7 +218,7 @@ async function showFeed() {
 
   let query = db
     .from("posts")
-    .select("*, profiles!posts_user_id_fkey(username), post_media(drive_id), likes(user_id), comments(body, profiles(username))")
+    .select("*, profiles!posts_user_id_fkey(username, avatar), post_media(drive_id), likes(user_id), comments(body, profiles(username))")
     .order("created_at", { ascending: false })
     .limit(50);
 
@@ -374,6 +374,7 @@ function postCard(post, canDelete) {
     comments.append(el("p", `@${me.username}: ${body}`));
     input.value = "";
   }));
+  styleCard(card, post);
   return card;
 }
 
@@ -421,7 +422,7 @@ async function showCounts() {
   const following = await count("follows", "follower");
   const posts = await count("posts", "user_id");
   const line = $("#profile h3 + p");
-  if (line) line.textContent = `${followers} followers | ${following} following | ${posts} posts`;
+  if (line) showStats(line, posts, followers, following);
 }
 
 async function saveProfile() {
@@ -455,7 +456,7 @@ async function exportData() {
 
 /* ---------- 7. Start ---------- */
 async function initPage() {
-  $("#home select")?.after(el("div", "", { id: "feed" }));
+  $("#home select")?.closest("section").append(el("div", "", { id: "feed" }));
   $("#explore .empty")?.before(el("div", "", { id: "results" }));
 
   // "Your posts" list on the profile page
@@ -467,7 +468,7 @@ async function initPage() {
 
   // Dark theme on every page
   let isDark = false;
-  try { isDark = localStorage.getItem("dark") === "1"; } catch {}
+  try { isDark = localStorage.getItem("dark") !== "0"; } catch {}
   document.documentElement.classList.toggle("dark", isDark);
   const dark = $("#dark");
   if (dark) {
@@ -530,6 +531,7 @@ async function initPage() {
     if (!window.openStudio) await loadScript("editor.js");
     openStudio();
   }
+  layout();
 
   if ($("#explore")) {
     let timer;
@@ -539,6 +541,101 @@ async function initPage() {
     };
     const name = new URLSearchParams(location.search).get("u");
     if (name) await showUser(name);
+  }
+}
+
+/* ---------- Layout helpers ---------- */
+function showStats(line, posts, followers, following) {
+  line.className = "stats";
+  line.replaceChildren(...[[posts, "Posts"], [followers, "Followers"], [following, "Following"]].map(([n, text]) => {
+    const item = el("span", text);
+    item.prepend(el("b", n));
+    return item;
+  }));
+}
+
+function styleCard(card, post) {
+  card.className = "post";
+  const head = el("div", "", { className: "person" });
+  const time = el("small", new Date(post.created_at).toLocaleDateString([], { day: "numeric", month: "short" }));
+  head.append(userPhoto(post.profiles), userLink(post.profiles.username), time);
+  card.querySelector("legend").replaceWith(head);
+
+  const buttons = [...card.querySelectorAll(":scope > button")];
+  const [like, ...others] = buttons.slice(0, -1);
+  const add = buttons.at(-1);
+  const input = card.querySelector(":scope > input");
+  const comments = card.querySelector(":scope > div:not(.person)");
+
+  const heart = () => {
+    const liked = like.textContent.startsWith("Unlike") || like.textContent.startsWith("♥");
+    const count = like.textContent.match(/\d+/)?.[0] || 0;
+    const text = (liked ? "♥ " : "♡ ") + count;
+    if (like.textContent !== text) like.textContent = text;
+  };
+  new MutationObserver(heart).observe(like, { childList: true });
+  heart();
+
+  const panel = el("div", "", { hidden: true });
+  panel.append(comments, input, add);
+  const talk = el("button", "💬 " + post.comments.length, { type: "button" });
+  talk.onclick = () => (panel.hidden = !panel.hidden);
+
+  const actions = el("div", "", { className: "actions" });
+  actions.append(like, talk, ...others);
+  card.append(actions, panel);
+}
+
+function fold(title, nodes) {
+  const box = el("details");
+  box.append(el("summary", title), ...nodes);
+  return box;
+}
+
+// Arranges each screen like the design
+function layout() {
+  const bar = $(".bar");
+  if (bar && document.body.classList.contains("index") && !bar.querySelector(".quick")) {
+    const quick = el("span", "", { className: "quick" });
+    quick.append(el("a", "🔍", { href: "explore.html" }), el("a", "🔔", { href: "profile.html" }));
+    bar.lastElementChild.replaceWith(quick);
+  }
+
+  $$("#account input:not([type=checkbox])").forEach((input) => {
+    input.placeholder ||= input.parentElement.textContent.trim();
+  });
+
+  const profile = $("#profile");
+  if (profile && !profile.querySelector("details") && me) {
+    const counts = profile.querySelector("h3 + p");
+    const posts = $$("#profile h3").find((h) => h.textContent.trim() === "Your posts");
+    const form = [];
+    for (let node = counts.nextElementSibling; node && node !== posts; node = node.nextElementSibling) form.push(node);
+    counts.after(el("p", me.bio || "", { className: "bio" }), fold("Edit Profile", form));
+    if (!me.avatar) profile.querySelector("h3").before(userPhoto(me));
+  }
+
+  const privacy = $("#privacy");
+  if (privacy && !privacy.querySelector("details")) {
+    const nodes = [...privacy.children].filter((n) => n.tagName !== "H2");
+    const from = (text) => nodes.findIndex((n) => n.textContent.trim() === text);
+    const blocked = from("Blocked users");
+    const report = from("Report a problem");
+    if (blocked > 0 && report > blocked) {
+      privacy.append(
+        fold("Privacy & Security", nodes.slice(0, blocked)),
+        fold("Blocked Users", nodes.slice(blocked, blocked + 2)),
+        fold("Help & Support", nodes.slice(report, report + 3)),
+        ...nodes.slice(report + 3));
+    }
+  }
+  for (const id of ["drive", "terms", "policy", "grievance"]) {
+    const section = $("#" + id);
+    if (!section || section.querySelector("details")) continue;
+    const heading = section.querySelector("h2");
+    const box = fold(heading.textContent.trim(), [...section.children].filter((n) => n !== heading));
+    box.open = location.hash === "#" + id;
+    heading.replaceWith(box);
   }
 }
 
@@ -616,7 +713,7 @@ async function showUser(name) {
     must(db.from("follows").select("following").eq("follower", user.id)),
     must(db.from("follows").select("following").match({ follower: me.id, following: user.id })),
     must(db.from("posts")
-      .select("*, profiles!posts_user_id_fkey(username), post_media(drive_id), likes(user_id), comments(body, profiles(username))")
+      .select("*, profiles!posts_user_id_fkey(username, avatar), post_media(drive_id), likes(user_id), comments(body, profiles(username))")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(50)),
@@ -624,7 +721,7 @@ async function showUser(name) {
 
   const card = el("fieldset");
   card.append(el("h2", "@" + user.username), el("p", user.bio));
-  card.append(el("p", `${posts.length} posts | ${followers.length} followers | ${following.length} following`));
+  
 
   if (user.id !== me.id) {
     const isFollowing = followRows.length > 0;
@@ -641,6 +738,10 @@ async function showUser(name) {
   if (user.id !== me.id) {
     card.append(el("a", "Message", { className: "cta", href: "messages.html?to=" + user.username }));
   }
+
+  const stats = el("p");
+  showStats(stats, posts.length, followers.length, following.length);
+  card.append(stats);
 
   // Followers and following lists
   const list = el("div");
