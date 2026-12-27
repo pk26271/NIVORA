@@ -61,7 +61,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a]'
     if(a==='like'){const p=db.posts.find(x=>x.id===v);ok(p.liked?await sb.from('likes').delete().match({post_id:v,user_id:uid}):await sb.from('likes').insert({post_id:v}))}
     if(a==='save'){const p=db.posts.find(x=>x.id===v);ok(p.saved?await sb.from('saves').delete().match({post_id:v,user_id:uid}):await sb.from('saves').insert({post_id:v}))}
     if(a==='follow'){if(!ids[v])return toast('User not found');ok(db.following.includes(v)?await sb.from('follows').delete().match({follower:uid,following:ids[v]}):await sb.from('follows').insert({following:ids[v]}))}
-    if(a==='remove'){ok(await sb.from('posts').delete().eq('id',v));$('#modal').close()}
+    if(a==='remove'){await sb.functions.invoke('drive',{body:{action:'cleanup',id:v}});ok(await sb.from('posts').delete().eq('id',v));$('#modal').close()}
     if(a==='logout'){await sb.auth.signOut();location.hash='login'}
     if(a==='forgot'){const m=$('#login [name=id]').value.trim();if(!m)return toast('Enter your email first');ok(await sb.auth.resetPasswordForEmail(m,{redirectTo:location.origin+location.pathname}));return toast('Reset email sent')}
     await load();

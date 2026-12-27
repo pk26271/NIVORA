@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connecting Drive</title></head>
+<body style="font-family:system-ui;background:#FAF7F0;color:#292632;padding:24px"><p id="m">Connecting Google Drive…</p><a href="index.html#settings">Back to Nivora</a>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="config.js"></script>
+<script>(async()=>{const q=new URLSearchParams(location.search),saved=JSON.parse(localStorage.nivora_oauth||'{}'),say=t=>document.getElementById('m').textContent=t;
+localStorage.removeItem('nivora_oauth');history.replaceState(null,'',location.pathname);
+if(!q.get('code')||q.get('state')!==saved.state)return say('Google Drive was not connected.');
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{detectSessionInUrl:false,flowType:'pkce'}});
+const{error}=await sb.functions.invoke('drive',{body:{action:'connect',code:q.get('code'),redirect:saved.redirect}});
+if(error){let m=error.message;try{m=(await error.context.json()).error}catch{}return say('Could not connect: '+m)}
+location.replace('index.html#settings')})();</script></body></html>
