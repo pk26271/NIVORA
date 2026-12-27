@@ -1,19 +1,34 @@
-// Stage 5A: auth, profile, text posts, likes, follows. Baaki features abhi demo hain.
+// Stage 5A+5B: auth, profile, posts, likes, follows, comments, saves, realtime chat.
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{flowType:'pkce'}});
-let uid=null,ids={};
+let uid=null,ids={},channel=null;
+const nameOf=id=>Object.keys(ids).find(n=>ids[n]===id);
+async function loadChats(){
+  const rows=ok(await sb.from('messages').select('sender,receiver,body,read_at,created_at').order('created_at',{ascending:false}).limit(500)).reverse();
+  db.chats={};
+  for(const m of rows){const me=m.sender===uid,u=nameOf(me?m.receiver:m.sender);if(!u)continue;
+    (db.chats[u]??=[]).push({me,t:m.body,at:new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),unread:!me&&!m.read_at})}
+}
+function markRead(){const[v,u]=route();if(uid&&v==='chat'&&ids[u])sb.from('messages').update({read_at:new Date().toISOString()}).eq('sender',ids[u]).eq('receiver',uid).is('read_at',null).then(({error})=>error&&console.error(error))}
+// Naya message aane par type kiya hua text bachakar screen dobara banata hai
+async function refreshChat(){await loadChats();const[v]=route();if(v!=='chat'&&v!=='messages')return save();
+  const q=v==='chat'?'#send [name=t]':'#chatq',old=$(q)?.value;markRead();render();if(old&&$(q))$(q).value=old}
+function listen(){if(channel)return;
+  channel=sb.channel('dm-'+uid).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'receiver=eq.'+uid},()=>{toast('Naya message');refreshChat().catch(console.error)}).subscribe()}
 const ok=({data,error})=>{if(error){toast(error.message);throw error}return data};
 async function load(){
   const{data:{session}}=await sb.auth.getSession();
   uid=session?.user.id||null;db.posts=[];db.chats={};db.requests=[];db.friends=[];db.following=[];
-  if(!uid){db.user=null;save();return render()}
+  if(!uid){if(channel){sb.removeChannel(channel);channel=null}db.user=null;save();return render()}
   const people=ok(await sb.from('profiles').select('id,username,name,bio').limit(100));
   ids=Object.fromEntries(people.map(p=>[p.username,p.id]));
   const me=people.find(p=>p.id===uid)||ok(await sb.from('profiles').select().eq('id',uid).single());
   db.me=me;db.user=me.username;PEOPLE.splice(0,PEOPLE.length,...people.filter(p=>p.id!==uid).map(p=>p.username));
   db.following=ok(await sb.from('follows').select('following').eq('follower',uid)).map(f=>people.find(p=>p.id===f.following)?.username).filter(Boolean);
-  db.posts=ok(await sb.from('posts').select('id,body,aud,location,author:profiles!posts_author_fkey(username),likes(user_id)').order('created_at',{ascending:false}).limit(50))
-    .map(p=>({id:p.id,by:p.author.username,text:p.body,aud:p.aud,loc:p.location,likes:p.likes.length,liked:p.likes.some(l=>l.user_id===uid),comments:[]}));
-  save();if(['#login','#signup',''].includes(location.hash))location.hash='home';render();
+  db.posts=ok(await sb.from('posts').select('id,body,aud,location,author:profiles!posts_author_fkey(username),likes(user_id),comments(body,user_id,created_at)').order('created_at',{ascending:false}).limit(50))
+    .map(p=>({id:p.id,by:p.author.username,text:p.body,aud:p.aud,loc:p.location,likes:p.likes.length,liked:p.likes.some(l=>l.user_id===uid),comments:p.comments.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(c=>'@'+(nameOf(c.user_id)||'user')+': '+c.body)}));
+  const saved=ok(await sb.from('saves').select('post_id')).map(x=>x.post_id);db.posts.forEach(p=>p.saved=saved.includes(p.id));
+  await loadChats();listen();
+  save();if(['#login','#signup',''].includes(location.hash))location.hash='home';markRead();render();
 }
 // Capture phase: app.js ke demo handlers se pehle chalta hai
 const stop=e=>{e.preventDefault();e.stopImmediatePropagation()};
@@ -38,10 +53,11 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['login','sign
   }catch(x){console.error(x)}finally{btn.disabled=false}
 },true);
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-a]');if(!el)return;const{a,v}=el.dataset;
-  if(['comments','save','delete','friend','block','report','join'].includes(a)){stop(e);return toast('Ye Stage 5 ke agle hisse mein judega')}
-  if(!['like','follow','remove','logout','forgot'].includes(a))return;stop(e);
+  if(['delete','friend','block','report','join'].includes(a)){stop(e);return toast('Ye Stage 5 ke agle hisse mein judega')}
+  if(!['like','save','follow','remove','logout','forgot'].includes(a))return;stop(e);
   try{
     if(a==='like'){const p=db.posts.find(x=>x.id===v);ok(p.liked?await sb.from('likes').delete().match({post_id:v,user_id:uid}):await sb.from('likes').insert({post_id:v}))}
+    if(a==='save'){const p=db.posts.find(x=>x.id===v);ok(p.saved?await sb.from('saves').delete().match({post_id:v,user_id:uid}):await sb.from('saves').insert({post_id:v}))}
     if(a==='follow'){if(!ids[v])return toast('User nahi mila');ok(db.following.includes(v)?await sb.from('follows').delete().match({follower:uid,following:ids[v]}):await sb.from('follows').insert({following:ids[v]}))}
     if(a==='remove'){ok(await sb.from('posts').delete().eq('id',v));$('#modal').close()}
     if(a==='logout'){await sb.auth.signOut();location.hash='login'}
@@ -49,6 +65,14 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a]'
     await load();
   }catch(x){console.error(x)}
 },true);
-document.addEventListener('submit',e=>{if(['send','gpost','reply'].includes(e.target.id)){stop(e);toast('Ye Stage 5 ke agle hisse mein judega')}},true);
+document.addEventListener('submit',e=>{if(e.target.id==='gpost'){stop(e);toast('Ye Stage 5 ke agle hisse mein judega')}},true);
+document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='send'&&f.id!=='reply')return;stop(e);
+  const text=new FormData(f).get('t').trim(),btn=f.querySelector('.primary');if(!text)return;btn.disabled=true;
+  try{
+    if(f.id==='send'){const to=ids[f.dataset.u];if(!to)return toast('User nahi mila');ok(await sb.from('messages').insert({receiver:to,body:text}));f.reset();await refreshChat()}
+    else{ok(await sb.from('comments').insert({post_id:f.dataset.id,body:text.slice(0,300)}));$('#modal').close();await load();toast('Reply bhej diya')}
+  }catch(x){console.error(x)}finally{btn.disabled=false}
+},true);
+addEventListener('hashchange',markRead);
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')setTimeout(()=>modal('<form id="newpass"><label>Naya password<input name="p" type="password" minlength="8" required></label><button class="primary">Save</button></form>'))});
 load().catch(console.error);
