@@ -301,6 +301,15 @@ function postCard(post, canDelete) {
   });
   card.append(likeButton);
 
+  if (post.user_id !== me.id) {
+    card.append(button("Report", async () => {
+      const reason = prompt("Why are you reporting this?");
+      if (!reason) return;
+      await must(db.from("reports").insert({ post_id: post.id, reason }));
+      alert("Report sent.");
+    }));
+  }
+
   if (canDelete) {
     card.append(button("Delete", async () => {
       if (!confirm("Delete this post and its Drive photos?")) return;
@@ -343,6 +352,7 @@ async function search() {
     const following = follows.some((f) => f.following === user.id);
     const title = el("legend");
     title.append(userLink(user.username));
+    title.prepend(userPhoto(user));
     card.append(title, el("p", user.bio));
     card.append(button(following ? "Unfollow" : "Follow", async () => {
       await must(following
@@ -761,6 +771,137 @@ async function showChat() {
   }, 4000);
 }
 
+/* ---------- 13. Communities ---------- */
+const field = (type, placeholder) => el("input", "", { type, placeholder });
+
+async function showCommunities() {
+  const section = $("#communities");
+  if (!section) return;
+  const id = Number(new URLSearchParams(location.search).get("c"));
+  const box = el("div");
+  section.replaceChildren(el("h2", "Communities"), box);
+  const redraw = () => showCommunities();
+
+  // List and create
+  if (!id) {
+    const all = await must(db.from("communities").select().order("id", { ascending: false }).limit(50));
+    const name = field("text", "Community name");
+    const about = field("text", "About");
+    const type = el("select");
+    type.append(new Option("Public", ""), new Option("Private", "1"));
+    box.append(name, about, type, button("Create community", async () => {
+      await must(db.from("communities").insert(
+        { name: name.value.trim(), about: about.value, is_private: Boolean(type.value) }));
+      await redraw();
+    }));
+    for (const c of all) {
+      const row = el("p");
+      row.append(el("a", c.name + (c.is_private ? " (private)" : ""), { href: "settings.html?c=" + c.id }));
+      box.append(row);
+    }
+    return;
+  }
+
+  // One community
+  const c = await must(db.from("communities").select().eq("id", id).single());
+  const members = await must(db.from("community_members")
+    .select("user_id, role, approved, profiles(username)").eq("community_id", id));
+  const mine = members.find((m) => m.user_id === me.id);
+  const role = mine?.approved ? mine.role : null;
+  const row = { community_id: id };
+  box.append(el("h3", c.name), el("p", c.about), el("a", "All communities", { href: "settings.html?c=0" }));
+
+  if (!mine) {
+    box.append(button(c.is_private ? "Request to join" : "Join", async () => {
+      await must(db.from("community_members").insert({ ...row, approved: !c.is_private }));
+      await redraw();
+    }));
+  } else if (mine.role !== "admin") {
+    box.append(button(mine.approved ? "Leave" : "Cancel request", async () => {
+      await must(db.from("community_members").delete().match({ ...row, user_id: me.id }));
+      await redraw();
+    }));
+  }
+
+  // Admins and moderators manage members
+  if (role === "admin" || role === "moderator") {
+    for (const m of members) {
+      if (m.user_id === me.id || m.role === "admin") continue;
+      if (role === "moderator" && m.role !== "member") continue;
+      const line = el("p");
+      const change = (values) => async () => {
+        await must(db.from("community_members").update(values).match({ ...row, user_id: m.user_id }));
+        await redraw();
+      };
+      line.append(userLink(m.profiles.username), ` (${m.approved ? m.role : "wants to join"}) `);
+      if (!m.approved) line.append(button("Approve", change({ approved: true })));
+      else if (role === "admin") {
+        const next = m.role === "member" ? "moderator" : "member";
+        line.append(button("Make " + next, change({ role: next })));
+      }
+      line.append(button("Remove", async () => {
+        await must(db.from("community_members").delete().match({ ...row, user_id: m.user_id }));
+        await redraw();
+      }));
+      box.append(line);
+    }
+  }
+
+  if (role) {
+    const text = field("text", "Start a discussion");
+    box.append(text, button("Post", async () => {
+      await must(db.from("community_posts").insert({ ...row, body: text.value.trim() }));
+      await redraw();
+    }));
+  }
+
+  const posts = await must(db.from("community_posts").select("*, profiles(username)")
+    .eq("community_id", id).order("id", { ascending: false }).limit(50));
+  for (const p of posts) {
+    const card = el("fieldset");
+    card.append(userLink(p.profiles.username), el("p", p.body));
+    if (p.user_id === me.id || role === "admin" || role === "moderator") {
+      card.append(button("Delete", async () => {
+        await must(db.from("community_posts").delete().eq("id", p.id));
+        await redraw();
+      }));
+    }
+    box.append(card);
+  }
+}
+
+/* ---------- 14. Admin panel (Grievance Officer) ---------- */
+async function showAdmin() {
+  const section = $("#privacy");
+  if (!section || !(await must(db.rpc("is_admin")))) return;
+  const box = el("div");
+  section.prepend(box);
+
+  async function load() {
+    const reports = await must(db.from("reports").select("id, reason, post_id, created_at, posts(body)")
+      .eq("resolved", false).order("id").limit(50));
+    box.replaceChildren(el("h3", `Open reports (${reports.length})`));
+    for (const r of reports) {
+      const card = el("fieldset");
+      card.append(el("p", new Date(r.created_at).toLocaleString()), el("p", "Reason: " + r.reason),
+        el("p", r.posts ? "Post: " + r.posts.body : "No post attached"));
+      if (r.posts) {
+        card.append(button("Remove post", async () => {
+          if (!confirm("Remove this post?")) return;
+          await must(db.from("posts").delete().eq("id", r.post_id));
+          await load();
+        }));
+      }
+      card.append(button("Mark resolved", async () => {
+        await must(db.from("reports").update({ resolved: true }).eq("id", r.id));
+        await load();
+      }));
+      box.append(card);
+    }
+  }
+  await load();
+}
+
 /* ---------- 12. Connect the new features to the screens ---------- */
 async function social() {
   if ($("#account")) {
@@ -773,6 +914,7 @@ async function social() {
     }));
   }
   if (!me) return;
+  await myKey();
 
   if ($("#profile")) {
     const photo = $('#profile input[type="file"]');
@@ -803,6 +945,34 @@ async function social() {
   }
 
   await showChat();
+  try {
+    await showCommunities();
+    await showAdmin();
+  } catch (error) {
+    console.warn("Run update3.sql to use step 4.", error.message);
+  }
+  $("#explore h2")?.after(el("a", "Communities", { className: "cta", href: "settings.html?c=0" }));
 }
+
+/* ---------- 15. Photo in search, auto refresh, install ---------- */
+function userPhoto(user) {
+  const image = el("img", "", { src: user.avatar || "icon-192.png", alt: "" });
+  image.style.cssText = "width:36px;height:36px;border-radius:50%;margin:0 8px 0 0;vertical-align:middle";
+  return image;
+}
+
+// New posts from others appear without reopening the app
+const refreshFeed = () => {
+  const typing = document.activeElement?.matches("input, textarea");
+  if (me && db && !document.hidden && !typing && $("#feed")) showFeed().catch(() => {});
+};
+setInterval(refreshFeed, 15000);
+document.addEventListener("visibilitychange", refreshFeed);
+
+document.head.append(
+  el("link", "", { rel: "manifest", href: "manifest.json" }),
+  el("link", "", { rel: "icon", href: "icon-192.png" })
+);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 run(initPage);
