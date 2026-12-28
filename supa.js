@@ -39,7 +39,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['login','sign
   const d=Object.fromEntries(new FormData(f)),btn=f.querySelector('.primary'),err=m=>{const x=f.querySelector('.err');x?x.textContent=m:toast(m)};
   btn.disabled=true;
   try{
-    if(f.id==='login'){let email=d.id.trim().replace(/^@/,'');
+    if(f.id==='login'){let email=d.ident.trim().replace(/^@/,'');
       if(!email.includes('@')){const r=await sb.rpc('nivora_login_email',{u:email,p:d.password});
         if(r.error)return err('Username login is not set up. Use your email.');
         if(r.data==='LOCKED')return err('Too many attempts. Wait 15 minutes or log in with email.');
@@ -68,7 +68,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a]'
     if(a==='follow'){if(!ids[v])return toast('User not found');ok(db.following.includes(v)?await sb.from('follows').delete().match({follower:uid,following:ids[v]}):await sb.from('follows').insert({following:ids[v]}))}
     if(a==='remove'){await sb.functions.invoke('drive',{body:{action:'cleanup',id:v}});ok(await sb.from('posts').delete().eq('id',v));$('#modal').close()}
     if(a==='logout'){await sb.auth.signOut();location.hash='login'}
-    if(a==='forgot'){const m=$('#login [name=id]').value.trim();if(!m)return toast('Enter your email first');ok(await sb.auth.resetPasswordForEmail(m,{redirectTo:location.origin+location.pathname}));return toast('Reset email sent')}
+    if(a==='forgot'){const m=$('#login [name=ident]').value.trim();if(!m)return toast('Enter your email first');ok(await sb.auth.resetPasswordForEmail(m,{redirectTo:location.origin+location.pathname}));return toast('Reset email sent')}
     await load();
   }catch(x){console.error(x)}
 },true);
