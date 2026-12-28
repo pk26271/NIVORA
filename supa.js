@@ -39,7 +39,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['login','sign
   const d=Object.fromEntries(new FormData(f)),btn=f.querySelector('.primary'),err=m=>{const x=f.querySelector('.err');x?x.textContent=m:toast(m)};
   btn.disabled=true;
   try{
-    if(f.id==='login'){let email=d.ident.trim().replace(/^@/,'');
+    if(f.id==='login'){let email=(d.ident||"").trim().replace(/^@/,'');
       if(!email.includes('@')){const r=await sb.rpc('nivora_login_email',{u:email,p:d.password});
         if(r.error)return err('Username login is not set up. Use your email.');
         if(r.data==='LOCKED')return err('Too many attempts. Wait 15 minutes or log in with email.');
@@ -58,7 +58,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['login','sign
       ok(await sb.from('posts').insert({body:d.text.trim(),aud:d.aud,location:d.loc||null}));await load();location.hash='home'}
     if(f.id==='me'){ok(await sb.from('profiles').update({name:d.name,bio:d.bio}).eq('id',uid));$('#modal').close();await load()}
     if(f.id==='newpass'){ok(await sb.auth.updateUser({password:d.p}));$('#modal').close();toast('Password changed')}
-  }catch(x){console.error(x)}finally{btn.disabled=false}
+  }catch(x){console.error(x);err("Error: "+x.message)}finally{btn.disabled=false}
 },true);
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-a]');if(!el)return;const{a,v}=el.dataset;
   if(!['like','save','follow','remove','logout','forgot'].includes(a))return;stop(e);
@@ -77,7 +77,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='send'&&
   try{
     if(f.id==='send'){const to=ids[f.dataset.u];if(!to)return toast('User not found');ok(await sb.from('messages').insert({receiver:to,body:text}));f.reset();await refreshChat()}
     else{ok(await sb.from('comments').insert({post_id:f.dataset.id,body:text.slice(0,300)}));$('#modal').close();await load();toast('Reply sent')}
-  }catch(x){console.error(x)}finally{btn.disabled=false}
+  }catch(x){console.error(x);err("Error: "+x.message)}finally{btn.disabled=false}
 },true);
 addEventListener('hashchange',markRead);
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')setTimeout(()=>modal('<form id="newpass"><label>New password<input name="p" type="password" minlength="8" required></label><button class="primary">Save</button></form>'))});
