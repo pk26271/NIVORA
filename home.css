@@ -1,0 +1,13 @@
+body:has(.hm){background:var(--rcard)}body:has(.hm.no-nav) nav{display:none}
+.hm{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;color:var(--rtx);align-content:start;padding:0 6px}.hm a{color:inherit}
+.hm-top{display:flex;justify-content:space-between;align-items:center}.hm .ib{color:var(--rtx);position:relative}.hm .ib[data-cv=menu] .ic{stroke-width:3.2}.bell em{position:absolute;top:2px;right:0;background:var(--rtx);color:var(--rcard)}
+.hm-title{display:flex;justify-content:space-between;align-items:center;padding:0 6px}.hm-title h1{font-size:30px;font-weight:600;margin:0}.hm-title span{color:var(--rmu)}
+.hm .find{margin:0;background:var(--rcard);color:var(--rmu)}.hm .find span{background:var(--rtx);color:var(--rcard)}
+.hm .av{border-radius:50%;width:52px;height:52px;background:var(--rbg);color:var(--rtx);box-shadow:0 6px 14px #00000024}.hm .av.lg{width:68px;height:68px}
+.feed{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding-bottom:90px}
+.hm .card{background:var(--rcard);color:var(--rtx);border:0;border-radius:4px 28px 28px 28px;padding:18px;box-shadow:0 8px 26px #00000014}.hm .person{color:var(--rtx)}.hm .person b{font-size:17px}
+.hm .acts{border:0;gap:10px}.hm .acts .act{background:var(--rbg);border-radius:99px;min-width:48px;padding:0 14px;color:var(--rtx)}.hm .acts .act.on{background:var(--rtx);color:var(--rcard)}.hm .acts .act.on .ic{fill:currentColor}
+.hm-fab{position:fixed;right:max(22px,calc(50% - 320px));bottom:calc(100px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;background:var(--rtx);display:grid;place-items:center;box-shadow:0 10px 24px #0004;z-index:2}.hm a.hm-fab{color:var(--rcard)}
+.nrow{display:flex;align-items:center;gap:16px;min-height:80px;padding:0 6px}.nrow .grow span{color:var(--rmu);font-size:14px}.nrow b{font-size:17px}.nrow.new .grow span{color:var(--rtx);font-weight:600}.nrow small{color:var(--rmu)}
+.nrow button{border-radius:99px;background:var(--rbg);color:var(--rtx);border:0;min-width:44px;padding:0 14px}.nrow .yes{background:var(--rtx);color:var(--rcard)}
+@media(min-width:900px){.hm-fab{bottom:24px}}
