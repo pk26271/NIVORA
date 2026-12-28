@@ -4,9 +4,9 @@ const live=()=>typeof sb!=='undefined'&&typeof uid!=='undefined'&&!!uid;
 async function fetchProfile(u){prof[u]={busy:true};
   try{const id=u===db.me.username?uid:ids[u];if(!id)throw new Error('User not found');
     const count=(t,c)=>sb.from(t).select('*',{count:'exact',head:true}).eq(c,id);
-    const[row,fo,po,list]=await Promise.all([sb.from('profiles').select('*').eq('id',id).single(),count('follows','following'),count('posts','author'),
+    const[row,fo,po,list]=await Promise.all([sb.from('profiles').select('*').eq('id',id).single(),sb.rpc('nivora_follow_counts',{target:id}),count('posts','author'),
       sb.from('posts').select('*').eq('author',id).order('created_at',{ascending:false}).limit(60)]);
-    prof[u]={...ok(row),followers:fo.count||0,total:po.count||0,posts:ok(list)}}
+    prof[u]={...ok(row),followers:fo.data?.[0]?.followers||0,following:fo.data?.[0]?.following||0,total:po.count||0,posts:ok(list)}}
   catch(e){console.error(e);prof[u]={error:true}}
   render()}
 const tile=p=>`<a class="tile-p" href="#post/${p.id}">${p.media?.length?`<img data-media="${p.id}:0" alt="${esc(p.media[0].alt||'Post photo')}">${p.media.length>1?`<i>${p.media.length}</i>`:''}`:`<span>${esc(p.body??p.text)}</span>`}</a>`;
@@ -19,7 +19,7 @@ function page(u){const me=u===db.me.username;if(u!==lastUser){big=true;tab='work
   return`<div class="pf ${big?'big-v':''}"><button type="button" class="face" data-p="flip" aria-label="${big?'Show compact profile':'Show large photo'}">${face}</button>
 <div class="row between"><h1>${esc(name)}${d.verified?'<svg class="tick" viewBox="0 0 24 24" aria-label="Verified"><circle cx="12" cy="12" r="10"/><path d="M7.5 12l3 3 6-6"/></svg>':''}</h1>${me?'':`<button type="button" class="act" data-p="menu" data-v="${esc(u)}" aria-label="More options">${I('more')}</button>`}</div>
 <span class="muted">@${esc(u)}</span>${bio?`<p class="bio">${esc(bio)}</p>`:''}
-<div class="stats"><button type="button" ${me?'data-a="people" data-v="followers"':''}><b>${d.followers??0}</b> Followers</button><span><b>${d.total??mine.length}</b> Post</span>${me?`<button type="button" data-a="people" data-v="following"><b>${db.following.length}</b> Following</button>`:''}</div>
+<div class="stats"><a href="#followers/${esc(u)}"><b>${d.followers??0}</b> Followers</a><span><b>${d.total??mine.length}</b> Post</span><a href="#following/${esc(u)}"><b>${d.following??(me?db.following.length:0)}</b> Following</a></div>
 ${me?'<button type="button" class="wide" data-a="editme">Edit profile</button>':`<button type="button" class="wide" data-a="follow" data-v="${esc(u)}">${db.following.includes(u)?'Following':I('plus')+'Follow'}</button>`}
 <div class="row between work"><h2>${tab==='saved'?'Saved':'My Work'}</h2>${me?`<button type="button" class="act" data-p="tab">${tab==='saved'?'My Work':'Saved'}</button>`:''}</div>
 ${d.error?'<p class="err">Could not load this profile. Run avatar.sql and reload.</p>':''}
