@@ -1,0 +1,16 @@
+body:has(.au){background:#f3f3f3}body:has(.au) main{padding:0;display:block;max-width:520px}
+.au{min-height:100dvh;background:#f3f3f3;color:#111;display:flex;flex-direction:column}
+.au header{position:relative;background:#fff;border-radius:0 0 56px 0;padding:calc(52px + env(safe-area-inset-top)) 30px 30px}
+.au h1{font:700 36px Georgia,serif;margin:0}.au header p{margin:4px 0 0;color:#8a8a8a}
+.badge{position:absolute;right:30px;bottom:26px;width:76px;height:76px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 10px 24px #00000026}.badge svg{width:44px;height:44px}
+.au-body{flex:1;padding:30px 24px calc(24px + env(safe-area-inset-bottom))}.au form{gap:14px}
+.au .pill-in{display:flex;align-items:center;gap:12px;background:#fff;border-radius:99px;padding:6px;box-shadow:0 6px 18px #00000012}
+.pill-in>span{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;background:#000;color:#fff}
+.pill-in input{border:0;background:none;color:#111;padding:0;min-width:0;flex:1;outline:0}.pill-in:focus-within{box-shadow:0 0 0 2px #000}
+.pill-in button{border:0;background:none;color:#8a8a8a;width:44px;padding:0;flex:none;border-radius:50%}
+.au .txt{border:0;background:none;color:#111;justify-self:end;padding:0 8px}
+.au .go{justify-content:space-between;min-height:60px;padding:6px 6px 6px 28px;border-radius:99px;background:#000;border-color:#000;color:#fff;font-size:16px}
+.go i{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#fff;color:#000}
+.au a{color:#111;font-weight:800}.swap{text-align:center;color:#8a8a8a}.hint-l{color:#8a8a8a;font-size:13px;margin:0 12px -8px}
+.au .agree{display:flex;gap:10px;align-items:center;font-weight:400;padding:0 8px}.au input[type=checkbox]{accent-color:#000}
+.au .err{color:#c22b45;margin:0 12px}.au .err:empty{display:none}

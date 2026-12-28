@@ -1,0 +1,10 @@
+// Login and signup screens
+Object.assign(P,{mail:'M4 6h16v12H4zM4 7l8 6 8-6',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',cal:'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',go:'M4 12h16M14 6l6 6-6 6'});
+const inp=(icon,name,label,type='text',extra='')=>`<label class="pill-in"><span>${I(icon)}</span><input name="${name}" type="${type}" placeholder="${label}" aria-label="${label}" ${extra} required>${type==='password'&&name==='password'?`<button type="button" data-a="eye" aria-label="Show password">${I('eye')}</button>`:''}</label>`;
+const shell=(title,sub,body)=>`<div class="au"><header><h1>${title}</h1><p>${sub}</p><div class="badge">${LOGO}</div></header><div class="au-body">${body}</div></div>`;
+const submit=label=>`<p class="err" role="alert"></p><button class="primary go"><span>${label}</span><i>${I('go')}</i></button>`;
+views.login=()=>shell('Log in','Welcome back to nivora',`<form id="login" novalidate>${inp('user','ident','Email or username','text','autocomplete="username" autocapitalize="none"')}${inp('lock','password','Password','password','autocomplete="current-password"')}
+<button type="button" class="txt" data-a="forgot">Forgot password?</button>${submit('Log in')}</form><p class="swap">New here? <a href="#signup">Create account</a></p>`);
+views.signup=()=>shell('Sign up','Create your account',`<form id="signup" novalidate>${inp('user','name','Full name','text','autocomplete="name"')}${inp('hash','username','Username','text','autocapitalize="none"')}${inp('mail','email','Email','email','autocomplete="email"')}${inp('lock','password','Password (min 8)','password','autocomplete="new-password"')}${inp('lock','confirm','Confirm password','password','autocomplete="new-password"')}
+<span class="hint-l">Date of birth</span>${inp('cal','dob','Date of birth','date')}<label class="agree"><input type="checkbox" name="terms"><span>I agree to the <a href="#legal">Terms and Privacy Policy</a></span></label>${submit('Create account')}</form><p class="swap">Have an account? <a href="#login">Log in</a></p>`);
+render();
