@@ -39,7 +39,12 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['login','sign
   const d=Object.fromEntries(new FormData(f)),btn=f.querySelector('.primary'),err=m=>{const x=f.querySelector('.err');x?x.textContent=m:toast(m)};
   btn.disabled=true;
   try{
-    if(f.id==='login'){const{error}=await sb.auth.signInWithPassword({email:d.id.trim(),password:d.password});if(error)return err(error.message);await load()}
+    if(f.id==='login'){let email=d.id.trim().replace(/^@/,'');
+      if(!email.includes('@')){const r=await sb.rpc('nivora_login_email',{u:email,p:d.password});
+        if(r.error)return err('Username login is not set up. Use your email.');
+        if(r.data==='LOCKED')return err('Too many attempts. Wait 15 minutes or log in with email.');
+        if(!r.data)return err('Invalid login credentials');email=r.data}
+      const{error}=await sb.auth.signInWithPassword({email,password:d.password});if(error)return err(error.message);await load()}
     if(f.id==='signup'){const u=d.username.trim().toLowerCase();
       if(!d.name.trim()||!d.dob)return err('Fill in all fields.');
       if(!/^[a-z0-9_]{3,20}$/.test(u))return err('Username: 3-20 letters, numbers or _');
