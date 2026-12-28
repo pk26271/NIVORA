@@ -1,0 +1,18 @@
+:root{--rbg:#f3f3f3;--rcard:#fff;--rtx:#000;--rmu:#6f6f6f;--rline:#dcdcdc;--rfield:#e7e7e7}
+body.dark{--rbg:#111;--rcard:#1e1e1e;--rtx:#fff;--rmu:#a5a5a5;--rline:#333;--rfield:#242424}
+body:has(.rf){background:var(--rbg)}
+.rf{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;color:var(--rtx);padding-bottom:40px}.rf a{color:inherit}
+.rf-head{display:flex;justify-content:space-between;align-items:center}.rf h1{font-size:30px;font-weight:600}.rf h2{margin:14px 0 0;font-size:14px;color:var(--rmu);font-weight:600}.rf section{gap:0}
+.rf .ib{color:var(--rtx)}
+.rf-search{display:flex;align-items:center;gap:12px;background:var(--rfield);border-radius:99px;padding:2px 18px;color:var(--rmu)}.rf-search input{border:0;background:none;color:var(--rtx);padding:0;min-width:0;outline:0}
+.r{display:flex;align-items:center;gap:16px;min-height:78px;border-bottom:1px solid var(--rline)}.r .grow{color:var(--rtx)}.r b{font-size:17px;font-weight:600}.r .line{color:var(--rmu);font-size:14px}
+.rf .av,.dot{width:54px;height:54px;flex:none;border-radius:50%;background:var(--rcard);color:var(--rtx);display:grid;place-items:center;font-weight:800;font-size:13px}.rf .av i{background:#22a55a}
+.pill-b{flex:none;background:var(--rtx);color:var(--rbg);border:0;border-radius:99px;min-height:40px}.pill-b.soft{background:var(--rfield);color:var(--rtx)}
+.sw{appearance:none;width:48px!important;height:28px!important;border-radius:99px;background:var(--rline);position:relative;flex:none;margin:0;cursor:pointer}.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--rcard);transition:left .2s}.sw:checked{background:var(--rtx)}.sw:checked::after{left:23px}
+.link{border:0;background:none;padding:0;justify-content:flex-start;color:var(--rtx);font-size:17px}.link.red{color:#c22b45}
+.rf-fab{position:fixed;right:max(20px,calc(50% - 320px));bottom:calc(100px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;border:0;padding:0;background:var(--rtx);color:var(--rbg);z-index:2}
+.pop{position:fixed;right:max(20px,calc(50% - 320px));bottom:calc(174px + env(safe-area-inset-bottom));display:grid;background:var(--rcard);border-radius:28px 28px 4px 28px;padding:14px 30px;box-shadow:0 8px 30px #0002;z-index:2}.pop a{padding:11px 0}
+/* Black pill navigation */
+nav{left:50%;right:auto;translate:-50%;bottom:calc(12px + env(safe-area-inset-bottom));width:min(94vw,520px);background:#000;border:0;border-radius:99px;padding:8px}
+nav a{color:#8d8d8d}nav a.active{color:#fff}nav a.active>span{background:#ffffff26}nav em{background:#fff;color:#000}
+@media(min-width:900px){nav{left:0;translate:none;bottom:0;width:200px;border-radius:0;padding:24px 12px}.rf-fab{bottom:24px}.pop{bottom:98px}}
