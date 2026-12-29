@@ -7,6 +7,8 @@
 .cinfo{position:absolute;top:28px;left:0;right:0;text-align:center;text-shadow:0 1px 6px #000}.cinfo p{margin:4px 0}
 .ckeys{position:absolute;bottom:calc(36px + env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;gap:28px}.ckeys button{width:66px;height:66px;border-radius:50%;border:0;padding:0;background:#ffffff30;color:#fff}.ckeys .stop{background:#d92d4a}.ckeys .go{background:#22a55a}.ckeys .off{background:#fff;color:#000}
 /* Call buttons: black round, white icons */
-.cbar>span{display:flex;gap:10px}
-.cbar [data-call]{width:48px;height:48px;min-height:48px;border-radius:50%;background:#000;color:#fff;box-shadow:0 6px 14px #0000002e;transition:transform .1s}
-.cbar [data-call]:active{transform:scale(.92)}.cbar [data-call] .ic{stroke-width:2}
+.calls{display:flex;gap:8px;flex:none}
+.calls [data-call]{width:48px;height:48px;min-height:48px;border-radius:50%;background:#000;color:#fff;box-shadow:0 6px 14px #0000002e;transition:transform .1s}
+.calls [data-call]:active{transform:scale(.92)}.calls [data-call] .ic{stroke-width:2}
+.cv .who-row{gap:10px;padding-inline:22px}.who-row>div{flex:1;min-width:0}.who-row h1{font-size:23px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.calls [data-call]{width:44px;height:44px;min-height:44px}.cv .who-row .av.lg{width:64px;height:64px}
+.who-row h1{font-size:21px;white-space:normal;overflow-wrap:anywhere;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
