@@ -1,5 +1,5 @@
 // Chat extras: photos, edit/delete, hearts, pin/delete chat, WebRTC calls
-Object.assign(P,{phone:'M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',video:'M3 7h12v10H3zM15 10l6-3v10l-6-3',mic:'M12 4a3 3 0 0 0-3 3v4a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',pin:'M9 4h6l-1 6 4 4H6l4-4zM12 14v7'});
+Object.assign(P,{phone:'M6.5 3.5h2.8l1.6 4.2-2.1 1.5a12 12 0 0 0 6 6l1.5-2.1 4.2 1.6v2.8a2.5 2.5 0 0 1-2.7 2.5C10 19.5 4.5 14 4 6.2a2.5 2.5 0 0 1 2.5-2.7z',video:'M5 6h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM16 10.5l5-3v9l-5-3',mic:'M12 4a3 3 0 0 0-3 3v4a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',pin:'M9 4h6l-1 6 4 4H6l4-4zM12 14v7'});
 let prefs={},chan=null;
 const baseChats=loadChats;
 loadChats=async function(){

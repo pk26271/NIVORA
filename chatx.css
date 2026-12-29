@@ -6,3 +6,7 @@
 #call{position:fixed;inset:0;z-index:20;background:#000;color:#fff}#call[hidden]{display:none}#far{width:100%;height:100%;object-fit:cover}#near{position:absolute;top:100px;right:16px;width:110px;border-radius:16px}#near:not([src]):empty{background:#222}
 .cinfo{position:absolute;top:28px;left:0;right:0;text-align:center;text-shadow:0 1px 6px #000}.cinfo p{margin:4px 0}
 .ckeys{position:absolute;bottom:calc(36px + env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;gap:28px}.ckeys button{width:66px;height:66px;border-radius:50%;border:0;padding:0;background:#ffffff30;color:#fff}.ckeys .stop{background:#d92d4a}.ckeys .go{background:#22a55a}.ckeys .off{background:#fff;color:#000}
+/* Call buttons: black round, white icons */
+.cbar>span{display:flex;gap:10px}
+.cbar [data-call]{width:48px;height:48px;min-height:48px;border-radius:50%;background:#000;color:#fff;box-shadow:0 6px 14px #0000002e;transition:transform .1s}
+.cbar [data-call]:active{transform:scale(.92)}.cbar [data-call] .ic{stroke-width:2}
