@@ -50,7 +50,9 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['login','sign
       if(!/^[a-z0-9_]{3,20}$/.test(u))return err('Username: 3-20 letters, numbers or _');
       if(d.password.length<8||d.password!==d.confirm)return err('Passwords must match and be 8+ characters.');
       if(!d.terms)return err('You must accept the terms.');
-      const{data,error}=await sb.auth.signUp({email:d.email.trim(),password:d.password,options:{data:{username:u,name:d.name.trim(),dob:d.dob},emailRedirectTo:location.origin+location.pathname}});
+      if(!d.consent)return err('Your consent is needed to create an account.');
+      const adult=new Date(d.dob);adult.setFullYear(adult.getFullYear()+18);if(adult>new Date())return err('You must be 18 or older to use Nivora.');
+      const{data,error}=await sb.auth.signUp({email:d.email.trim(),password:d.password,options:{data:{username:u,name:d.name.trim(),dob:d.dob,consent_version:'2026-12'},emailRedirectTo:location.origin+location.pathname}});
       if(error)return err(/database/i.test(error.message)?'That username may already be taken.':error.message);
       if(data.session)await load();else err('Check your email to confirm your account.')}
     if(f.id==='create'){if($('#preview').src&&!$('#preview').hidden)return err('Photo posts arrive in Stage 6 (Google Drive). Remove the photo for now.');

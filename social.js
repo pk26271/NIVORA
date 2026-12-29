@@ -35,7 +35,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a]'
     if(a==='doblock')await done(sb.from('blocks').insert({blocked:ids[v]}),'User blocked');
     if(a==='unblock')await done(sb.from('blocks').delete().match({blocker:uid,blocked:ids[v]}));
     if(a==='join'){const id=groupIds[v];await done(db.joined.includes(v)?sb.from('members').delete().match({community_id:id,user_id:uid}):sb.from('members').insert({community_id:id}))}
-    if(a==='wipe'){ok(await sb.rpc('delete_me'));await sb.auth.signOut({scope:'local'});localStorage.removeItem('nivora');location.hash='signup';location.reload()}
+    if(a==='wipe'){if(window.eraseFiles)await eraseFiles();ok(await sb.rpc('delete_me'));await sb.auth.signOut({scope:'local'});localStorage.removeItem('nivora');location.hash='signup';location.reload()}
   }catch(x){console.error(x)}finally{el.disabled=false}
 },true);
 document.addEventListener('submit',async e=>{const f=e.target;if(!['report','newgroup','gpost'].includes(f.id))return;stop(e);
