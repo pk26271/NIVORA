@@ -1,6 +1,6 @@
 // DPDP: consent, privacy center, data rights, blocked users page
-const CONSENT='2026-12';
-const NOTICE='Nivora uses your name, username, email and date of birth to run your account; your posts, photos, messages and connections to provide the social features. Data is processed by Supabase and Google Drive. No ads or tracking.';
+const CONSENT='2027-01';
+const NOTICE='Nivora uses your name, username, email and date of birth to run your account; your posts, photos, messages and connections to provide the social features. Data is processed by Supabase and Google Drive. Post views and profile visits are counted to show account owners totals, never who viewed. No ads.';
 const item=(icon,title,sub,attr,href)=>`<${href?`a href="${href}"`:'button type="button"'} class="pv" ${attr||''}><span class="pg-av dark">${I(icon)}</span><span class="grow"><b>${title}</b><span>${sub}</span></span></${href?'a':'button'}>`;
 views.blocked=()=>wrap('Blocked users',db.blocked.map(u=>`<div class="nrow">${av(u)}<span class="grow"><b>${esc(u)}</b><span>Blocked</span></span><button type="button" class="pg-btn soft" data-a="unblock" data-v="${esc(u)}">Unblock</button></div>`).join('')||'<p class="hint">You have not blocked anyone.</p>');
 views.privacy=()=>wrap('Privacy Center',`<p class="hint left">${NOTICE}</p>

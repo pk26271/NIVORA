@@ -1,0 +1,2 @@
+.ig{display:grid;gap:14px}.ig input,.ig select{border:0;border-radius:99px;background:var(--rbg);color:var(--rtx)}.hm .ig .primary{border-radius:99px;min-height:52px;background:var(--rtx);border-color:var(--rtx);color:var(--rcard)}
+.ig-cat{color:var(--muted);font-size:14px}.ig-mail{justify-self:start;border-radius:99px;gap:8px}.hm a.ad-card{color:var(--rtx)}

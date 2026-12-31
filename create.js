@@ -20,7 +20,7 @@ const redraw=()=>{const c=$('#stage');if(c)draw(C.pics[C.i],c)};
 const snap=()=>{const p=C.pics[C.i];p.hist.push({...p.e});if(p.hist.length>30)p.hist.shift()};
 function add(src){return new Promise(res=>{const img=new Image;img.onload=()=>{if(C.pics.length<10)C.pics.push({img,src,e:{...DEF},hist:[],alt:''});res()};img.onerror=()=>{toast('Could not open one photo');res()};img.src=src})}
 const thumbs=(edit)=>`<div class="thumbs">${C.pics.map((p,i)=>`<div class="thumb ${i===C.i?'sel':''}"><button type="button" data-c="sel" data-v="${i}" aria-label="Photo ${i+1}"><img src="${p.src}" alt=""><i>${i+1}</i></button>${edit?`<span>${i?cb('left','Move earlier','back',i,'act'):''}${cb('del','Remove photo','x',i,'act')}</span>`:''}</div>`).join('')}</div>`;
-const audience=()=>`<label>Audience<select data-f="aud">${[['Public','Public'],['Followers','Followers'],['Friends','Friends'],['Sirf main','Private']].map(([v,l])=>`<option value="${v}" ${C.aud===v?'selected':''}>${l}</option>`).join('')}</select></label>`;
+const audience=()=>`<label>Audience<select data-f="aud">${[['Public','Public'],['Followers','Followers'],['Friends','Friends'],['Close friends','Close friends'],['Sirf main','Private']].map(([v,l])=>`<option value="${v}" ${C.aud===v?'selected':''}>${l}</option>`).join('')}</select></label>`;
 const counter=(max)=>`<small class="muted" id="count">${C.caption.length}/${max}</small>`;
 const fullText=()=>[C.caption.trim(),C.topics.split(/[\s,#]+/).filter(Boolean).map(t=>'#'+t).join(' ')].filter(Boolean).join('\n');
 const TOOLS=[['crop','Crop','crop'],['zoom','Zoom','zoom'],['rotate','Rotate','rotate'],['b','Brightness','sun'],['c','Contrast','contrast'],['s','Saturation','drop'],['bw','B&W','contrast'],['filters','Filters','filter']];

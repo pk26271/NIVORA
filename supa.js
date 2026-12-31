@@ -16,7 +16,7 @@ function listen(){if(channel)return;
   channel=sb.channel('dm-'+uid).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'receiver=eq.'+uid},()=>{toast('New message');refreshChat().catch(console.error)})
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages',filter:'sender=eq.'+uid},()=>refreshChat().catch(console.error)).subscribe();
   const p=sb.channel('online',{config:{presence:{key:uid}}});presence=p;
-  p.on('presence',{event:'sync'},()=>{online=new Set(Object.keys(p.presenceState()).map(nameOf));const v=route()[0];if(v==='chat'||v==='messages')render()}).subscribe(s=>s==='SUBSCRIBED'&&p.track({at:Date.now()}))}
+  p.on('presence',{event:'sync'},()=>{online=new Set(Object.keys(p.presenceState()).map(nameOf));const v=route()[0];if(v==='chat'||v==='messages')render()}).subscribe(s=>s==='SUBSCRIBED'&&localStorage.nivora_hide!=='1'&&p.track({at:Date.now()}))}
 const ok=({data,error})=>{if(error){toast(error.message);throw error}return data};
 async function load(){
   const{data:{session}}=await sb.auth.getSession();
@@ -52,7 +52,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['login','sign
       if(!d.terms)return err('You must accept the terms.');
       if(!d.consent)return err('Your consent is needed to create an account.');
       const adult=new Date(d.dob);adult.setFullYear(adult.getFullYear()+18);if(adult>new Date())return err('You must be 18 or older to use Nivora.');
-      const{data,error}=await sb.auth.signUp({email:d.email.trim(),password:d.password,options:{data:{username:u,name:d.name.trim(),dob:d.dob,consent_version:'2026-12'},emailRedirectTo:location.origin+location.pathname}});
+      const{data,error}=await sb.auth.signUp({email:d.email.trim(),password:d.password,options:{data:{username:u,name:d.name.trim(),dob:d.dob,consent_version:'2027-01'},emailRedirectTo:location.origin+location.pathname}});
       if(error)return err(/database/i.test(error.message)?'That username may already be taken.':error.message);
       if(data.session)await load();else err('Check your email to confirm your account.')}
     if(f.id==='create'){if($('#preview').src&&!$('#preview').hidden)return err('Photo posts arrive in Stage 6 (Google Drive). Remove the photo for now.');
@@ -67,7 +67,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a]'
   try{
     if(a==='like'){const p=db.posts.find(x=>x.id===v);ok(p.liked?await sb.from('likes').delete().match({post_id:v,user_id:uid}):await sb.from('likes').insert({post_id:v}))}
     if(a==='save'){const p=db.posts.find(x=>x.id===v);ok(p.saved?await sb.from('saves').delete().match({post_id:v,user_id:uid}):await sb.from('saves').insert({post_id:v}))}
-    if(a==='follow'){if(!ids[v])return toast('User not found');ok(db.following.includes(v)?await sb.from('follows').delete().match({follower:uid,following:ids[v]}):await sb.from('follows').insert({following:ids[v]}))}
+    if(a==='follow'){if(!ids[v])return toast('User not found');if(db.following.includes(v))ok(await sb.from('follows').delete().match({follower:uid,following:ids[v]}));else if(window.followOrRequest)await followOrRequest(v);else ok(await sb.from('follows').insert({following:ids[v]}))}
     if(a==='remove'){await sb.functions.invoke('drive',{body:{action:'cleanup',id:v}});ok(await sb.from('posts').delete().eq('id',v));$('#modal').close()}
     if(a==='logout'){await sb.auth.signOut();location.hash='login'}
     if(a==='forgot'){const m=$('#login [name=ident]').value.trim();if(!m)return toast('Enter your email first');ok(await sb.auth.resetPasswordForEmail(m,{redirectTo:location.origin+location.pathname}));return toast('Reset email sent')}
