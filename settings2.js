@@ -43,7 +43,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-s3]
     if(s3==='deact')return modal('<h2>Deactivate?</h2><p>Your posts and stories are hidden until you log in again.</p><button type="button" class="pg-btn red" data-s3="deactyes">Deactivate</button>');
     if(s3==='deactyes'){await prefSave({deactivated:true});await sb.auth.signOut();$('#modal').close();location.hash='login';return load()}
     if(s3==='mfa'){const f=ok(await sb.auth.mfa.listFactors());for(const x of f.all.filter(x=>x.status!=='verified'))await sb.auth.mfa.unenroll({factorId:x.id});const d=ok(await sb.auth.mfa.enroll({factorType:'totp'}));
-      return modal(`<h2>Set up 2-step</h2><p>Add this key in Google Authenticator or any TOTP app:</p><p><b>${esc(d.totp.secret)}</b></p><p><a class="btn" href="${esc(d.totp.uri)}">Open authenticator app</a></p><form id="mfaon" data-id="${d.id}"><input name="c" inputmode="numeric" maxlength="6" placeholder="6 digit code" required><button class="primary">Turn on</button></form>`)}
+      return modal(`<h2>Set up 2-step</h2><p>Add this key in Google Authenticator or any TOTP app:</p><p><b>${esc(d.totp.secret)}</b></p><button type="button" class="pg-btn" data-copykey="${esc(d.totp.secret)}">Copy key</button><p class="muted">In Google Authenticator tap +, then Enter a setup key, and paste it.</p><p><a class="btn" href="${esc(d.totp.uri)}">Open authenticator app</a></p><p><a class="btn" href="${STORE}" target="_blank" rel="noopener">Download Google Authenticator</a></p><form id="mfaon" data-id="${d.id}"><input name="c" inputmode="numeric" maxlength="6" placeholder="6 digit code" required><button class="primary">Turn on</button></form>`)}
     if(s3==='mfaoff'){const f=ok(await sb.auth.mfa.listFactors());for(const x of f.totp)ok(await sb.auth.mfa.unenroll({factorId:x.id}));cache={};toast('2-step is off');return render()}
   }catch(x){console.error(x);toast(x.message)}});
 const gate2=document.createElement('div');gate2.id='gate2';gate2.hidden=true;document.body.append(gate2);
@@ -68,3 +68,10 @@ if(typeof load==='function'){const before3=load;load=async function(){await befo
   db.posts=db.posts.filter(p=>!skip.has(String(p.id))).sort((x,y)=>fav.includes(y.by)-fav.includes(x.by));save();render()};load().catch(console.error)}
 const prof3=views.profile;views.profile=()=>{const box=document.createElement('div');box.innerHTML=prof3();trash.forEach(p=>box.querySelector(`.tile-p[href="#post/${p.id}"]`)?.remove());return box.innerHTML};
 render();
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-copykey]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.copykey);b.textContent='Copied';toast('Key copied')}catch{toast('Press and hold the key above to copy it')}});
+// If no authenticator app opens, send the person to the store
+const STORE=/iPhone|iPad|iPod/.test(navigator.userAgent)?'https://apps.apple.com/app/google-authenticator/id388497605':'https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2';
+document.addEventListener('click',e=>{if(!e.target.closest('a[href^="otpauth:"]'))return;let opened=false;const seen=()=>opened=true;
+  addEventListener('blur',seen,{once:true});document.addEventListener('visibilitychange',seen,{once:true});
+  setTimeout(()=>{removeEventListener('blur',seen);document.removeEventListener('visibilitychange',seen);if(opened||document.hidden)return;
+    toast('Authenticator app not found. Download it first.');if(!window.open(STORE,'_blank'))location.href=STORE},1500)});
