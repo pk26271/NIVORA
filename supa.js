@@ -48,13 +48,17 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['login','sign
     if(f.id==='signup'){const u=d.username.trim().toLowerCase();
       if(!d.name.trim()||!d.dob)return err('Fill in all fields.');
       if(!/^[a-z0-9_]{3,20}$/.test(u))return err('Username: 3-20 letters, numbers or _');
+      if(/^(admin|support|help|official|nivora|moderator|security)/.test(u))return err('Usernames starting with admin, support, help, official, nivora, moderator or security are reserved.');
       if(d.password.length<8||d.password!==d.confirm)return err('Passwords must match and be 8+ characters.');
       if(!d.terms)return err('You must accept the terms.');
       if(!d.consent)return err('Your consent is needed to create an account.');
       const adult=new Date(d.dob);adult.setFullYear(adult.getFullYear()+18);if(adult>new Date())return err('You must be 18 or older to use Nivora.');
+      const mail=d.email.trim().toLowerCase(),dom=mail.split('@')[1]||'',typo={'gmial.com':'gmail.com','gmai.com':'gmail.com','gamil.com':'gmail.com','gmail.co':'gmail.com','gmail.con':'gmail.com','gnail.com':'gmail.com','yaho.com':'yahoo.com','hotmial.com':'hotmail.com','outlok.com':'outlook.com'}[dom];
+      if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(mail))return err('Enter a valid email address.');
+      if(typo)return err('Did you mean @'+typo+'?');
       const{data,error}=await sb.auth.signUp({email:d.email.trim(),password:d.password,options:{data:{username:u,name:d.name.trim(),dob:d.dob,consent_version:'2027-01'},emailRedirectTo:location.origin+location.pathname}});
-      if(error)return err(/database/i.test(error.message)?'That username may already be taken.':error.message);
-      if(data.session)await load();else err('Check your email to confirm your account.')}
+      if(error)return err(/database/i.test(error.message)?'Could not create the account. The username may be taken, or signups are closed.':/already registered/i.test(error.message)?'This email already has an account. Log in or use Forgot password.':error.message);
+      if(data.session)await load();else err('Open the link we emailed you to confirm your account, then log in. Check Spam too.')}
     if(f.id==='create'){if($('#preview').src&&!$('#preview').hidden)return err('Photo posts arrive in Stage 6 (Google Drive). Remove the photo for now.');
       if(!d.text.trim())return err('Write something.');
       ok(await sb.from('posts').insert({body:d.text.trim(),aud:d.aud,location:d.loc||null}));await load();location.hash='home'}
@@ -84,3 +88,6 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='send'&&
 addEventListener('hashchange',markRead);
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')setTimeout(()=>modal('<form id="newpass"><label>New password<input name="p" type="password" minlength="8" required></label><button class="primary">Save</button></form>'))});
 
+
+// If polish.js is not uploaded, still load the data
+addEventListener('DOMContentLoaded',()=>{if(typeof running==='undefined')load().catch(e=>{console.error(e);loadError=true}).finally(()=>{loading=false;render()})});
