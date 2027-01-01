@@ -1,0 +1,7 @@
+.bubble{touch-action:pan-y}.quote{display:block;font-size:12px;opacity:.7;border-left:3px solid currentColor;padding-left:8px;margin-bottom:4px}.bubble audio{width:min(240px,62vw);display:block}
+.emo{position:absolute;bottom:-12px;right:8px;background:#fff;color:#111;border-radius:99px;padding:1px 8px;font-size:13px;box-shadow:0 2px 8px #0002}
+.emorow{display:flex;gap:6px;flex-wrap:wrap;margin:44px 0 8px}.emorow button{min-width:46px;border:0;border-radius:99px;background:#f3f3f3;color:#111;font-size:18px;padding:0 10px}
+.replybar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 20px;padding:4px 16px;background:#fff;border-radius:18px;font-size:13px}.replybar button{border:0;background:none;color:#111}
+.cv.one form .ib{flex:none}.cv.one form .ib.lit,.cv.one form .ib.rec{background:#000;color:#fff;border-radius:50%}.cv.one form .ib.rec{background:#d92d4a}.once{border:0;background:#f3f3f3;color:#111;border-radius:99px}
+.more-b{justify-self:center;border:0;border-radius:99px;background:var(--rbg);color:var(--rtx);margin-bottom:90px}#sreply{width:100%;margin:0}#sreply input{background:#0008;color:#fff;border:1px solid #fff8;border-radius:99px}
+#qr{display:grid;place-items:center;padding:16px;background:#fff;border-radius:24px}
