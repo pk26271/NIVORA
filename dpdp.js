@@ -44,5 +44,5 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-pv]
 document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='pvnom'&&f.id!=='pvgr')return;e.preventDefault();const d=Object.fromEntries(new FormData(f));
   const{error}=f.id==='pvnom'?await sb.from('nominees').upsert({user_id:uid,...d}):await sb.from('grievances').insert(d);
   if(error)return toast(error.message);$('#modal').close();toast(f.id==='pvnom'?'Nominee saved':'Grievance submitted')},true);
-if(typeof load==='function'){const beforeP=load;load=async function(){await beforeP();await checkConsent()};load().catch(console.error)}
+if(typeof load==='function'){const beforeP=load;load=async function(){await beforeP();await checkConsent()}}
 render();

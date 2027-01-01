@@ -8,7 +8,7 @@ const srow=(icon,title,sub,right)=>`<div class="r"><span class="dot">${I(icon)}<
 const sb_=(label,k)=>`<button type="button" class="pill-b soft" data-s2="${k}">${label}</button>`;
 const settingsT=views.settings;
 views.settings=()=>settingsT().replace('<h2>Preferences</h2>',()=>'<h2>Preferences</h2>'
-  +srow('chat','Who can reply to my posts','',`<select data-replies aria-label="Who can reply to my posts" style="width:auto">${[['everyone','Everyone'],['following','People I follow'],['off','No one']].map(([v,l])=>`<option value="${v}" ${v===repliesFrom?'selected':''}>${l}</option>`).join('')}</select>`)
+  +srow('chat','Who can reply to my posts','',`<select data-replies aria-label="Who can reply to my posts" style="width:auto">${[['everyone','Everyone'],['following','People I follow'],['followers','My followers'],['off','No one']].map(([v,l])=>`<option value="${v}" ${v===repliesFrom?'selected':''}>${l}</option>`).join('')}</select>`)
   +srow('block','Hidden words',words().length+' words hidden from your feed',sb_('Edit','words'))
   +srow('lock','Change password','',sb_('Change','pass'))
   +srow('out','Log out of all devices','Use this if a phone is lost',sb_('Log out','all'))
@@ -25,5 +25,5 @@ window.addEventListener('submit',e=>{const f=e.target;
   if(f.id==='send'&&/\b(otp|password|cvv|upi pin|atm pin)\b/i.test(new FormData(f).get('t')))setTimeout(()=>toast('Safety tip: never share an OTP, PIN or password'),300)},true);
 if(typeof load==='function'){const beforeT=load;load=async function(){await beforeT();if(!uid)return;
   db.posts=db.posts.filter(p=>p.by===db.me.username||!hideText(p.text));db.posts.forEach(p=>p.comments=p.comments.filter(c=>!hideText(c)));
-  const{data}=await sb.from('profiles').select('comments_from').eq('id',uid).single();repliesFrom=data?.comments_from||'everyone';save();render()};load().catch(console.error)}
+  const{data}=await sb.from('profiles').select('comments_from').eq('id',uid).single();repliesFrom=data?.comments_from||'everyone';save();render()}}
 render();

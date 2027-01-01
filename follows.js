@@ -21,5 +21,5 @@ addEventListener('hashchange',()=>{lists={};render()});
 document.addEventListener('change',async e=>{if(e.target.dataset?.s!=='priv'||typeof uid==='undefined'||!uid)return;
   const{error}=await sb.from('profiles').update({private:e.target.checked}).eq('id',uid);if(error)toast('Run follows.sql to enable private accounts')});
 if(typeof load==='function'){const beforeF=load;load=async function(){await beforeF();lists={};if(typeof uid==='undefined'||!uid)return;
-  const{data}=await sb.from('profiles').select('private').eq('id',uid).single();if(data){db.priv=!!data.private;save()}render()};load().catch(console.error)}
+  const{data}=await sb.from('profiles').select('private').eq('id',uid).single();if(data){db.priv=!!data.private;save()}render()}}
 render();

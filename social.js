@@ -46,4 +46,4 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['report','new
     if(f.id==='gpost'){const body=new FormData(f).get('t').trim().slice(0,500);if(body)await done(sb.from('posts').insert({body,community_id:groupIds[f.dataset.g]}),'Posted')}
   }catch(x){console.error(x)}finally{btn.disabled=false}
 },true);
-load().catch(console.error);
+

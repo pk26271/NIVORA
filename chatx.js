@@ -82,4 +82,4 @@ const beforeX=load;load=async function(){await beforeX();if(!uid){hang(false);if
   chan??=sb.channel('chatx-'+uid).on('postgres_changes',{event:'INSERT',schema:'public',table:'signals',filter:'receiver=eq.'+uid},onSignal)
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages',filter:'receiver=eq.'+uid},again)
     .on('postgres_changes',{event:'DELETE',schema:'public',table:'messages'},again).subscribe()};
-load().catch(console.error);
+

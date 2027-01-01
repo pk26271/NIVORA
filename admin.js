@@ -35,5 +35,5 @@ document.addEventListener('submit',e=>{const f=e.target;if(!['adsay','adsearch',
   pending=['announce',{txt:t}];modal(`<h2>Send to everyone?</h2><p>${esc(t)}</p><button type="button" class="pg-btn" data-ad="yes">Send</button>`)},true);
 const settingsA=views.settings;
 views.settings=()=>{const html=settingsA();return isAdmin?html.replace('<section>',`<section><div class="r"><span class="dot">${I('sliders')}</span><a class="grow" href="#admin"><b>Admin panel</b><span class="line">Manage Nivora</span></a></div></section><section>`):html};
-if(typeof load==='function'){const beforeA=load;load=async function(){await beforeA();isAdmin=false;adata=null;if(!uid)return;const{data}=await sb.rpc('nivora_admin',{act:'me'});isAdmin=data===true;render()};load().catch(console.error)}
+if(typeof load==='function'){const beforeA=load;load=async function(){await beforeA();isAdmin=false;adata=null;if(!uid)return;const{data}=await sb.rpc('nivora_admin',{act:'me'});isAdmin=data===true;render()}}
 render();

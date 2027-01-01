@@ -1,0 +1,11 @@
+/* Smooth touch and scrolling */
+*{-webkit-tap-highlight-color:transparent}button,a,label,select,input{touch-action:manipulation}
+button,.btn,.chatrow,nav a{transition:transform .12s ease,background-color .2s,color .2s}button:active,.btn:active,.chatrow:active,nav a:active{transform:scale(.97)}
+#app.enter{animation:enter .18s ease-out}@keyframes enter{from{opacity:.01}}
+.rows,.msgs,dialog,.strip-st,.ad-tabs{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.feed>article.card{content-visibility:auto;contain-intrinsic-size:auto 320px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Large text */
+@media(max-width:899px){nav{width:min(calc(94vw / var(--z,1)),520px)}}dialog{max-height:calc(80dvh / var(--z,1))}
+.dsearch{display:flex;grid-auto-flow:column;align-items:center;gap:12px;padding:6px;margin:4px 0 10px;border-radius:99px;background:var(--rbg)}.dsearch span{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;background:var(--rtx);color:var(--rcard)}dialog .dsearch input{flex:1;min-width:0;background:none;outline:0}
+#ulist{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}

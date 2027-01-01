@@ -26,5 +26,5 @@ document.addEventListener('change',async e=>{if(!e.target.matches('[data-dm]'))r
 setInterval(()=>{if(!document.hidden&&typeof uid!=='undefined'&&uid)toast('You have been here for a while. Time for a short break?')},45*60*1000);
 if(typeof load==='function'){const beforeS=load;load=async function(){await beforeS();muted=[];if(!uid)return;
   const[m,me]=await Promise.all([sb.from('mutes').select('muted').eq('user_id',uid),sb.from('profiles').select('dm_from').eq('id',uid).single()]);
-  if(m.error)return;muted=m.data.map(x=>nameOf(x.muted)).filter(Boolean);dmFrom=me.data?.dm_from||'everyone';db.posts=db.posts.filter(p=>!muted.includes(p.by));save();render()};load().catch(console.error)}
+  if(m.error)return;muted=m.data.map(x=>nameOf(x.muted)).filter(Boolean);dmFrom=me.data?.dm_from||'everyone';db.posts=db.posts.filter(p=>!muted.includes(p.by));save();render()}}
 render();

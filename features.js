@@ -42,5 +42,5 @@ async function loadFeatures(){stories=[];suggest=[];pins={};if(!uid)return;
   if(live_.length){const{data:urls}=await sb.storage.from('stories').createSignedUrls(live_.map(s=>s.media),3600);stories=live_.map(s=>({...s,by:nameOf(s.author),url:urls?.find(x=>x.path===s.media)?.signedUrl})).filter(s=>s.by&&s.url)}
   const[sg,pn]=await Promise.all([sb.rpc('nivora_suggest'),sb.from('profiles').select('username,pinned_post').not('pinned_post','is',null).limit(200)]);
   suggest=sg.data||[];for(const x of pn.data||[])pins[x.username]=x.pinned_post;render()}
-if(typeof load==='function'){const beforeF2=load;load=async function(){await beforeF2();await loadFeatures()};load().catch(console.error)}
+if(typeof load==='function'){const beforeF2=load;load=async function(){await beforeF2();await loadFeatures()}}
 render();

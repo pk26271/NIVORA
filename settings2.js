@@ -65,7 +65,7 @@ if(typeof load==='function'){const before3=load;load=async function(){await befo
   restricted=(r.data||[]).map(x=>nameOf(x.other)).filter(Boolean);noStory=(s.data||[]).map(x=>nameOf(x.viewer)).filter(Boolean);
   const old=(t.data||[]).filter(x=>Date.now()-new Date(x.deleted_at)>30*864e5);for(const x of old){await sb.functions.invoke('drive',{body:{action:'cleanup',id:x.id}});await sb.from('posts').delete().eq('id',x.id)}
   trash=(t.data||[]).filter(x=>!old.includes(x));const skip=new Set([...get_('skip',[]),...trash.map(x=>String(x.id))]),fav=get_('fav',[]);
-  db.posts=db.posts.filter(p=>!skip.has(String(p.id))).sort((x,y)=>fav.includes(y.by)-fav.includes(x.by));save();render()};load().catch(console.error)}
+  db.posts=db.posts.filter(p=>!skip.has(String(p.id))).sort((x,y)=>fav.includes(y.by)-fav.includes(x.by));save();render()}}
 const prof3=views.profile;views.profile=()=>{const box=document.createElement('div');box.innerHTML=prof3();trash.forEach(p=>box.querySelector(`.tile-p[href="#post/${p.id}"]`)?.remove());return box.innerHTML};
 render();
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-copykey]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.copykey);b.textContent='Copied';toast('Key copied')}catch{toast('Press and hold the key above to copy it')}});

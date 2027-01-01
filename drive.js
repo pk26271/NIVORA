@@ -27,4 +27,4 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-dri
   const state=crypto.randomUUID(),redirect=new URL('drive.html',location.href.split(/[?#]/)[0]).href;
   localStorage.nivora_oauth=JSON.stringify({state,redirect});
   location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:GOOGLE_CLIENT_ID,redirect_uri:redirect,response_type:'code',scope:'https://www.googleapis.com/auth/drive.file',access_type:'offline',prompt:'consent',state})});
-load().catch(console.error);
+

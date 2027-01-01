@@ -44,5 +44,5 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='pedit')
 const initials=av;av=(u,cls='')=>photos[u]?initials(u,cls).replace(u.slice(0,2).toUpperCase(),()=>`<img src="${esc(photos[u])}" alt="">`):initials(u,cls);
 if(typeof load==='function'){const before=load;load=async function(){await before();for(const k in prof)delete prof[k];if(!live())return;
   const{data}=await sb.from('profiles').select('username,avatar').not('avatar','is',null).limit(200);
-  if(data){for(const p of data)photos[p.username]=p.avatar}render()};load().catch(console.error)}
+  if(data){for(const p of data)photos[p.username]=p.avatar}render()}}
 render();

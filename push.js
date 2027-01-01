@@ -14,4 +14,4 @@ const settingsP=views.settings;
 views.settings=()=>{const h=settingsP(),k=h.lastIndexOf('</div>');return h.slice(0,k)+`<div class="r"><span class="dot">${I('bell')}</span><div class="grow"><b>Push notifications</b><span class="line">Get alerts when the app is closed</span></div><button type="button" class="pill-b ${pushOn?'soft':''}" data-push="${pushOn?'off':'on'}">${pushOn?'Turn off':'Turn on'}</button></div>`+h.slice(k)};
 document.addEventListener('click',e=>{const el=e.target.closest('[data-push]');if(el)(el.dataset.push==='on'?enablePush():disablePush()).catch(x=>{console.error(x);toast(x.message)})});
 const pushLoad=load;load=async function(){await pushLoad();const s=await currentSub();if(!uid){if(s)await s.unsubscribe();pushOn=false;return}pushOn=!!s;render()};
-load().catch(console.error);
+

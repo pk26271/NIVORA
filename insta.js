@@ -48,5 +48,5 @@ if(typeof load==='function'){const beforeI=load;load=async function(){await befo
   const me=await sb.from('profiles').select('account_type,category,contact_email,hide_likes').eq('id',uid).single();if(me.error)return;meX=me.data;
   const[c,a,h]=await Promise.all([sb.from('close_friends').select('friend'),sb.from('posts').select('id,body').eq('author',uid).eq('archived',true),sb.from('profiles').select('username').eq('hide_likes',true).limit(500)]);
   closeF=(c.data||[]).map(x=>nameOf(x.friend)).filter(Boolean);archived=a.data||[];hideLikes=new Set((h.data||[]).map(x=>x.username));
-  db.posts=db.posts.filter(p=>!archived.some(x=>x.id===p.id));save();render()};load().catch(console.error)}
+  db.posts=db.posts.filter(p=>!archived.some(x=>x.id===p.id));save();render()}}
 render();

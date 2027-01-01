@@ -20,9 +20,9 @@ function listen(){if(channel)return;
 const ok=({data,error})=>{if(error){toast(error.message);throw error}return data};
 async function load(){
   const{data:{session}}=await sb.auth.getSession();
-  uid=session?.user.id||null;db.posts=[];db.chats={};db.requests=[];db.friends=[];db.following=[];
+  uid=session?.user.id||null;if(!uid){db.posts=[];db.chats={};db.requests=[];db.friends=[];db.following=[];}
   if(!uid){if(channel){sb.removeChannel(channel);sb.removeChannel(presence);channel=null;online=new Set}db.user=null;save();return render()}
-  const people=ok(await sb.from('profiles').select('id,username,name,bio').limit(100));
+  const people=ok(await sb.from('profiles').select('id,username,name,bio').limit(1000));
   ids=Object.fromEntries(people.map(p=>[p.username,p.id]));
   const me=people.find(p=>p.id===uid)||ok(await sb.from('profiles').select().eq('id',uid).single());
   db.me=me;db.user=me.username;PEOPLE.splice(0,PEOPLE.length,...people.filter(p=>p.id!==uid).map(p=>p.username));
@@ -83,4 +83,4 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='send'&&
 },true);
 addEventListener('hashchange',markRead);
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')setTimeout(()=>modal('<form id="newpass"><label>New password<input name="p" type="password" minlength="8" required></label><button class="primary">Save</button></form>'))});
-load().catch(e=>{console.error(e);loadError=true}).finally(()=>{loading=false;render()});
+

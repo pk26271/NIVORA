@@ -38,5 +38,5 @@ function joinTyping(){const[v,u]=route(),key=v==='chat'&&uid&&ids[u]?[uid,ids[u]
 let typedAt=0;document.addEventListener('input',e=>{if(e.target.closest('#send')&&typingCh&&Date.now()-typedAt>1500){typedAt=Date.now();typingCh.send({type:'broadcast',event:'typing',payload:{from:uid}})}});
 const renderX=render;render=function(){renderX();if(typeof uid!=='undefined'&&typeof sb!=='undefined')joinTyping()};
 if(typeof load==='function'){const beforeX2=load;load=async function(){await beforeX2();if(!uid)return;const{data}=await sb.from('posts').select('id,created_at').order('created_at',{ascending:false}).limit(100);
-  times=Object.fromEntries((data||[]).map(p=>[p.id,p.created_at]));render()};load().catch(console.error)}
+  times=Object.fromEntries((data||[]).map(p=>[p.id,p.created_at]));render()}}
 render();
