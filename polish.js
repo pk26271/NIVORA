@@ -27,3 +27,16 @@ document.addEventListener('input',e=>{if(e.target.id!=='uq')return;const q=e.tar
   qTimer=setTimeout(async()=>{const{data}=await sb.from('profiles').select('id,username').or(`username.ilike.%${q}%,name.ilike.%${q}%`).limit(30);if(mine!==qNo||!data)return;
     for(const p of data){ids[p.username]=p.id;if(p.id!==uid&&!PEOPLE.includes(p.username))PEOPLE.push(p.username)}
     box.innerHTML=listHtml([...new Set([...local,...data.filter(p=>p.id!==uid).map(p=>p.username)])].filter(u=>!db.blocked.includes(u)))},250)});
+// Replies sheet, styled like the chat reference
+const plainModal=modal;modal=function(h){$('#modal').classList.remove('cmt');plainModal(h)};
+const bubbles=p=>p.comments.map(c=>{const m=String(c).match(/^@([^:]+): ([^]*)$/),u=m?m[1]:'user',t=m?m[2]:c,me=u===db.me.username;
+  return`<div class="cm ${me?'me':''}">${me?'':`<a href="#user/${esc(u)}" aria-label="${esc(u)}">${av(u)}</a>`}<div>${me?'':`<b>${esc(u)}</b>`}<span>${esc(t)}</span></div></div>`}).join('')||'<p class="hint">No replies yet. Start the conversation.</p>';
+window.addEventListener('click',e=>{const el=e.target.closest('[data-a=comments]');if(!el)return;const p=db.posts.find(x=>String(x.id)===el.dataset.v);if(!p)return;e.stopPropagation();e.preventDefault();
+  modal(`<h2>Replies</h2><div class="cm-list">${bubbles(p)}</div><form id="creply" data-id="${esc(String(p.id))}"><input name="t" placeholder="Message" aria-label="Write a reply" autocomplete="off" maxlength="300" required><button class="cm-send" aria-label="Send">${I('send')}</button></form>`);
+  $('#modal').classList.add('cmt');const l=$('.cm-list');l.scrollTop=l.scrollHeight},true);
+document.addEventListener('pointerdown',e=>{if(e.target.closest('.cm-send'))e.preventDefault()});
+document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='creply')return;e.preventDefault();
+  const input=f.t,text=input.value.trim(),p=db.posts.find(x=>String(x.id)===f.dataset.id),btn=f.querySelector('button');if(!text||!p||btn.disabled)return;btn.disabled=true;
+  const{error}=await sb.from('comments').insert({post_id:p.id,body:text});btn.disabled=false;if(error)return toast(error.message);
+  p.comments.push('@'+db.me.username+': '+text);save();input.value='';const l=f.parentNode.querySelector('.cm-list');if(l){l.innerHTML=bubbles(p);l.scrollTop=l.scrollHeight}
+  document.querySelectorAll(`[data-a=comments][data-v="${CSS.escape(String(p.id))}"] span`).forEach(n=>n.textContent=p.comments.length)});
