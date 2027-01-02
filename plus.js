@@ -15,8 +15,8 @@ const chatP=views.chat;views.chat=u=>{const box=document.createElement('div');bo
   form.querySelector('.send').insertAdjacentHTML('beforebegin',`<button type="button" class="ib ${onceNext?'lit':''}" data-pl="once" aria-label="Send next photo as view once">${I('once')}</button><button type="button" class="ib ${rec?'rec':''}" data-pl="mic" aria-label="${rec?'Stop and send':'Record voice message'}">${I('mic2')}</button>`);return box.innerHTML};
 const plusModal=modal;modal=function(h){const id=h.match(/data-m="heart" data-v="(\d+)"/)?.[1];plusModal(h);if(id)$('#modal').insertAdjacentHTML('afterbegin',`<div class="emorow">${EMOJI.map(e=>`<button type="button" data-pl="react" data-v="${id}" data-e="${e}">${e}</button>`).join('')}<button type="button" data-pl="reply" data-v="${id}">Reply</button></div>`)};
 // Swipe a message to the right to reply
-let sw=null;document.addEventListener('pointerdown',e=>{const b=e.target.closest('.bubble[data-id]');sw=b?[b.dataset.id,e.clientX,e.clientY]:null});
-document.addEventListener('pointerup',e=>{if(sw&&e.clientX-sw[1]>60&&Math.abs(e.clientY-sw[2])<30){replyTo=sw[0];render();$('#send [name=t]')?.focus()}sw=null});
+let swipe=null;document.addEventListener('pointerdown',e=>{const b=e.target.closest('.bubble[data-id]');swipe=b?[b.dataset.id,e.clientX,e.clientY]:null});
+document.addEventListener('pointerup',e=>{if(swipe&&e.clientX-swipe[1]>60&&Math.abs(e.clientY-swipe[2])<30){replyTo=swipe[0];render();$('#send [name=t]')?.focus()}swipe=null});
 async function sendMedia(u,blob,ext,extra){const path=`${uid}/${ids[u]}/${crypto.randomUUID()}.${ext}`;ok(await sb.storage.from('chat').upload(path,blob,{contentType:blob.type}));ok(await sb.from('messages').insert({receiver:ids[u],media:path,...extra}));await refreshChat()}
 async function voice(){if(rec)return rec.stop();const u=route()[1];const stream=await navigator.mediaDevices.getUserMedia({audio:true}),type=MediaRecorder.isTypeSupported('audio/webm')?'audio/webm':'audio/mp4',parts=[];
   rec=new MediaRecorder(stream,{mimeType:type});rec.ondataavailable=e=>parts.push(e.data);const limit=setTimeout(()=>rec?.stop(),60000);
